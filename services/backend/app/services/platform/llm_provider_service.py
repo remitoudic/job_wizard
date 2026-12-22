@@ -485,7 +485,9 @@ class LLMProviderService:
             "name": "ollama",
             "base_url": host,
             "api_key": "ollama",
-            "model_1": self._get_str_setting("OLLAMA_MODEL", "qwen2.5:3b"),
+            "model_1": self._get_str_setting(
+                "OLLAMA_MODEL", "qwen3:4b-instruct-2507-q4_K_M"
+            ),
             "model_2": "",
             "max_tokens": 300,
             "strip_auth_header": False,
