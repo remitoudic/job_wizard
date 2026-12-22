@@ -108,4 +108,4 @@ async def test_llm_service_spawns_crewai_task():
         crewai_alt = next(
             alt for alt in alternatives if alt["source"] == "CrewAI Agency"
         )
-        assert crewai_alt["text"] == "CrewAI Final Letter"
+        assert crewai_alt["text"] == "CrewAI Final Letter\n\nSincerely,\n\nuser"
