@@ -93,8 +93,9 @@ class Settings(BaseSettings):
     LOCAL_PROMPT_JOB_MAX_CHARS: int = 3000
     LOCAL_PROMPT_CV_MAX_CHARS: int = 3000
 
-    # One request per letter job that matches the job requirements with the CV
-    JOB_BRIEF_ENABLED: bool = True
+    # One request per letter job that matches the job requirements with the CV.
+    # Off until an evaluation with a stronger model shows better letters.
+    JOB_BRIEF_ENABLED: bool = False
     JOB_BRIEF_TIMEOUT_SECONDS: float = 12.0
 
     # Letter selection: collect letters during the window, then pick the best one

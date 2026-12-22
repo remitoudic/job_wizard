@@ -21,6 +21,11 @@ JOB = "TechFlow needs Kafka skills. Contact: Anna Weber."
 GOOD = STYLES["english"].example
 
 
+@pytest.fixture(autouse=True)
+def _brief_enabled(monkeypatch):
+    monkeypatch.setattr(settings, "JOB_BRIEF_ENABLED", True)
+
+
 def _brief(**changes):
     data = {
         "challenge": "Track parcels live",
@@ -143,6 +148,14 @@ async def test_one_brief_is_shared_by_all_models():
     assert crew.call_args.args[-1] == _brief()
 
 
+@pytest.mark.asyncio
+async def test_no_brief_is_requested_when_disabled(monkeypatch):
+    monkeypatch.setattr(settings, "JOB_BRIEF_ENABLED", False)
+    create_brief = AsyncMock(return_value=_brief())
+    await _generate(create_brief, _agent(GOOD))
+    create_brief.assert_not_called()
+
+
 async def _never(*_):
     await asyncio.sleep(5)
 
@@ -194,3 +207,20 @@ async def test_facts_are_not_checked_without_a_cv():
     _, _, _, event = await _generate(NO_BRIEF, remote, context=None)
     assert remote.run.await_count == 1
     assert event["unverified_facts"] == []
+
+
+@pytest.mark.asyncio
+async def test_slow_rewrite_keeps_the_first_letter():
+    remote = _agent(INVENTED)
+    first = remote.run.side_effect
+
+    async def run(prompt):
+        if "CORRECTION:" in prompt:
+            await asyncio.sleep(5)
+        return next(first)
+
+    remote.run = run
+    with patch("app.services.cover_letter.llm_service._REWRITE_TIMEOUT_SECONDS", 0.05):
+        text, _, _, event = await _generate(NO_BRIEF, remote)
+    assert "85%" in text
+    assert event["unverified_facts"] == ["85"]

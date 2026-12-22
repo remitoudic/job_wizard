@@ -64,6 +64,9 @@ _FRENCH_CLOSING_LINE = re.compile(
 # Upper limit for the wait when no usable letter has arrived.
 _RACE_TIMEOUT_SECONDS = 60.0
 
+# A slow rewrite must not cost a letter that is already finished.
+_REWRITE_TIMEOUT_SECONDS = 20.0
+
 # A signature is only looked for in the last few non-empty lines of a letter.
 _SIGNATURE_WINDOW = 8
 
@@ -224,6 +227,7 @@ class LLMService:
             {
                 "job_id": job_id,
                 "status": "generating",
+                "step": "matching",
                 "message": "Matching your experience with the job...",
             }
         )
@@ -391,13 +395,16 @@ class LLMService:
                             f"{name}: rewriting, {len(unverified)} unsupported claims"
                         )
                         try:
-                            second, second_usage = await write(
-                                correction_prompt(p, unverified)
+                            second, second_usage = await asyncio.wait_for(
+                                write(correction_prompt(p, unverified)),
+                                timeout=_REWRITE_TIMEOUT_SECONDS,
                             )
                             if len(find_unverified(second)) < len(unverified):
                                 body, usage = second, second_usage
                         except Exception as e:
-                            logger.warning(f"{name}: rewrite failed: {e}")
+                            logger.warning(
+                                f"{name}: rewrite failed: {type(e).__name__}"
+                            )
 
                     # Capture token usage
                     agent_span.set_attribute("request_tokens", usage.request_tokens)
