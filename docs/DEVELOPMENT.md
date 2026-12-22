@@ -883,6 +883,7 @@ DATABASE_URL=postgresql://jobwizard:jobwizard@postgres:5432/jobwizard
 POSTGRES_PASSWORD=jobwizard
 
 # LLM Providers (optional for local dev)
+DEEPSEEK_API_KEY=your_deepseek_key_here  # optional, used first when set
 GROQ_API_KEY=your_groq_key_here
 OPENROUTER_API_KEY=your_openrouter_key_here
 LLAMA_CLOUD_API_KEY=your_llama_cloud_key_here  # Required for CV Refresh
@@ -906,6 +907,10 @@ DATABASE_URL=postgresql://jobwizard:STRONG_PASSWORD@postgres:5432/jobwizard
 POSTGRES_PASSWORD=STRONG_PASSWORD
 
 # LLM Providers (recommended for production)
+DEEPSEEK_API_KEY=your_deepseek_key_here
+# DeepSeek does not promise that API inputs are not stored or used for training.
+# Without this opt-in, production ignores the key.
+DEEPSEEK_ALLOW_IN_PRODUCTION=false
 GROQ_API_KEY=your_groq_key_here
 OPENROUTER_API_KEY=your_openrouter_key_here
 LLAMA_CLOUD_API_KEY=your_llama_cloud_key_here

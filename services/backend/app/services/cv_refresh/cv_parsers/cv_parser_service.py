@@ -17,7 +17,10 @@ except ImportError:  # pragma: no cover - pydantic-ai < 1.x fallback
 
 from app.core.config import settings
 from app.core.logging.prompt_audit import prompt_audit_logger
-from app.services.platform.agents import create_custom_openai_provider
+from app.services.platform.agents import (
+    create_custom_openai_provider,
+    extra_body_settings,
+)
 from app.services.platform.llm_provider_service import (
     classify_provider_error,
     llm_provider_service,
@@ -232,7 +235,11 @@ class CVParserService:
                         "Extract every single work experience and education entry. "
                         "No markdown fences, no extra text, no explanation."
                     ),
-                    model_settings={"temperature": 0.1, "max_tokens": max_tokens},
+                    model_settings={
+                        "temperature": 0.1,
+                        "max_tokens": max_tokens,
+                        **extra_body_settings(provider_cfg),
+                    },
                 )
                 result = await agent.run(prompt)
                 raw = result.output if hasattr(result, "output") else str(result.data)
