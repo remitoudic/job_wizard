@@ -1,12 +1,101 @@
+import json
 import os
+import re
+from typing import Optional
+
+import httpx
 import logfire
 from pydantic import BaseModel, Field
 from pydantic_ai import Agent
-from pydantic_ai.models.openai import OpenAIModel
+
+try:
+    from pydantic_ai.models.openai import OpenAIChatModel as OpenAIModel
+except ImportError:  # pragma: no cover - pydantic-ai < 1.x fallback
+    from pydantic_ai.models.openai import OpenAIModel
+
 from pydantic_ai.providers.openai import OpenAIProvider
-import httpx
-import json
-from typing import Optional
+
+from app.core.config import settings
+
+# Reasoning-capable models spend part of max_tokens on internal reasoning tokens
+# before emitting the final text; a small token budget can yield empty cover letters.
+REASONING_MODEL_PATTERNS = (
+    "kilo-auto",
+    "qwen3",
+    "gpt-oss",
+    "reasoning",
+    "deepseek-r1",
+    "trinity",
+    "glm-5",
+    "minimax-m2",
+)
+_OPENAI_REASONING_RE = re.compile(r"(?:^|[/:-])o[134](?:$|[-:])", re.IGNORECASE)
+
+
+def is_reasoning_model(model_name: str) -> bool:
+    """Return True if the model identifier corresponds to a reasoning-capable model."""
+    lowered = (model_name or "").lower()
+    if any(pattern in lowered for pattern in REASONING_MODEL_PATTERNS):
+        return True
+    return bool(_OPENAI_REASONING_RE.search(lowered))
+
+
+def resolve_max_tokens(
+    model_name: str,
+    is_remote: bool,
+    provider_config: Optional[dict] = None,
+) -> Optional[int]:
+    """
+    Determine the appropriate max_tokens setting for a model and provider.
+
+    - Local Ollama uses 300 tokens for speed.
+    - NVIDIA NIM rejects max_completion_tokens so None is returned.
+    - Reasoning models receive >= 1500 tokens (default LLM_REASONING_MAX_TOKENS=2000),
+      respecting provider-specific output ceilings such as CLoD's 2000-token cap.
+    - Standard non-reasoning remote models default to LLM_DEFAULT_MAX_TOKENS (1200)
+      unless the provider config specifies an explicit override.
+    """
+    if not is_remote:
+        return 300
+
+    if provider_config and provider_config.get("name") == "nvidia":
+        return None
+
+    default_tokens = getattr(settings, "LLM_DEFAULT_MAX_TOKENS", 1200)
+    if not isinstance(default_tokens, int) or isinstance(default_tokens, bool):
+        default_tokens = 1200
+
+    reasoning_tokens = getattr(settings, "LLM_REASONING_MAX_TOKENS", 2000)
+    if not isinstance(reasoning_tokens, int) or isinstance(reasoning_tokens, bool):
+        reasoning_tokens = 2000
+
+    max_output = provider_config.get("max_output_tokens") if provider_config else None
+    if not isinstance(max_output, int) or isinstance(max_output, bool):
+        max_output = None
+
+    if provider_config:
+        model_overrides = provider_config.get("model_max_tokens")
+        if isinstance(model_overrides, dict) and model_name in model_overrides:
+            override = model_overrides[model_name]
+            if isinstance(override, int) and not isinstance(override, bool):
+                return min(override, max_output) if max_output else override
+
+    provider_max = provider_config.get("max_tokens") if provider_config else None
+    if not isinstance(provider_max, int) or isinstance(provider_max, bool):
+        provider_max = None
+
+    if is_reasoning_model(model_name):
+        target = min(reasoning_tokens, max_output) if max_output else reasoning_tokens
+        if provider_max is not None:
+            if provider_max < 1500:
+                return target
+            return min(provider_max, max_output) if max_output else provider_max
+        return target
+
+    if provider_max is not None:
+        return min(provider_max, max_output) if max_output else provider_max
+
+    return min(default_tokens, max_output) if max_output else default_tokens
 
 
 # Hook to fix Groq compatibility issue (unexpected service_tier field)
@@ -23,11 +112,35 @@ async def strip_service_tier_hook(response: httpx.Response):
             pass
 
 
-def create_custom_openai_provider(base_url: str, api_key: str) -> OpenAIProvider:
-    client = httpx.AsyncClient(
-        event_hooks={"response": [strip_service_tier_hook]}, timeout=120.0
+# Hook for anonymous OpenAI-compatible tiers (e.g. OVHcloud anonymous endpoint)
+# that reject any Authorization header.
+async def strip_auth_header_hook(request: httpx.Request):
+    request.headers.pop("authorization", None)
+
+
+def create_custom_openai_provider(
+    base_url: str,
+    api_key: Optional[str] = None,
+    strip_auth_header: bool = False,
+) -> OpenAIProvider:
+    """
+    Create an OpenAIProvider with Groq response normalization and optional
+    Authorization header stripping for anonymous keyless endpoints.
+    """
+    is_anonymous = strip_auth_header or not (api_key and api_key.strip())
+    event_hooks: dict = {"response": [strip_service_tier_hook]}
+    if is_anonymous:
+        event_hooks["request"] = [strip_auth_header_hook]
+        # Non-empty placeholder prevents AsyncOpenAI from reading OPENAI_API_KEY env;
+        # the request hook removes the Authorization header before transmission.
+        effective_api_key = "anonymous"
+    else:
+        effective_api_key = api_key
+
+    client = httpx.AsyncClient(event_hooks=event_hooks, timeout=120.0)
+    return OpenAIProvider(
+        base_url=base_url, api_key=effective_api_key, http_client=client
     )
-    return OpenAIProvider(base_url=base_url, api_key=api_key, http_client=client)
 
 
 # Configure Logfire
@@ -116,19 +229,13 @@ def create_extraction_agent(
 
     if "ollama" in base_url or "localhost" in base_url:
         # Local Ollama via OpenAI API
-        # Ensure base_url ends with /v1
         if not base_url.endswith("/v1"):
             base_url = f"{base_url}/v1"
 
-        # provider = OpenAIProvider(base_url=base_url, api_key="ollama") # Dummy key required
         provider = create_custom_openai_provider(base_url=base_url, api_key="ollama")
         model = OpenAIModel(model_name=model_name, provider=provider)
     else:
         # Remote OpenRouter
-        # provider = OpenAIProvider(
-        #     base_url="https://openrouter.ai/api/v1",
-        #     api_key=os.getenv("OPENROUTER_API_KEY")
-        # )
         provider = create_custom_openai_provider(
             base_url="https://openrouter.ai/api/v1",
             api_key=os.getenv("OPENROUTER_API_KEY"),
@@ -143,7 +250,6 @@ def create_extraction_agent(
             "Return JSON matching the schema. If a field is missing, return an empty string."
         ),
     )
-    # logfire.instrument_pydantic(ContactInfo)
     return agent
 
 
@@ -160,25 +266,18 @@ def create_writing_agent(
         if not host.endswith("/v1"):
             host = f"{host}/v1"
 
-        # provider = OpenAIProvider(base_url=host, api_key="ollama")
         provider = create_custom_openai_provider(base_url=host, api_key="ollama")
         model = OpenAIModel(model_name=model_name, provider=provider)
     elif provider_config:
-        # Dynamic Remote Provider (Groq or OpenRouter)
-        # provider = OpenAIProvider(
-        #     base_url=provider_config["base_url"],
-        #     api_key=provider_config["api_key"]
-        # )
+        # Dynamic Remote Provider (Groq, OpenRouter, NVIDIA, or Tier-3 Failover)
         provider = create_custom_openai_provider(
-            base_url=provider_config["base_url"], api_key=provider_config["api_key"]
+            base_url=provider_config["base_url"],
+            api_key=provider_config.get("api_key"),
+            strip_auth_header=bool(provider_config.get("strip_auth_header", False)),
         )
         model = OpenAIModel(model_name=model_name, provider=provider)
     else:
         # Fallback to default OpenRouter (legacy behavior)
-        # provider = OpenAIProvider(
-        #     base_url="https://openrouter.ai/api/v1",
-        #     api_key=os.getenv("OPENROUTER_API_KEY")
-        # )
         provider = create_custom_openai_provider(
             base_url="https://openrouter.ai/api/v1",
             api_key=os.getenv("OPENROUTER_API_KEY"),
@@ -207,21 +306,17 @@ def create_writing_agent(
         "- Output: Return ONLY the cover letter text. No introductory remarks or meta-commentary. Use '[Your Name]' as the signature."
     )
 
-    # Optimized system prompt - more concise and direct
-    model_settings = {
+    model_settings: dict = {
         "temperature": 0.7,
-        "max_tokens": 1200,
         "top_p": 0.9,
     }
 
     if not is_remote:
         system_prompt = SIMPLE_SYSTEM_PROMPT
-        # Reduce max tokens for local model to speed up generation (shorter letter)
-        model_settings["max_tokens"] = 300
 
-    # NVIDIA NIM models (like qwen) may reject max_completion_tokens
-    if is_remote and provider_config and provider_config.get("name") == "nvidia":
-        model_settings.pop("max_tokens", None)
+    resolved_max_tokens = resolve_max_tokens(model_name, is_remote, provider_config)
+    if resolved_max_tokens is not None:
+        model_settings["max_tokens"] = resolved_max_tokens
 
     agent = Agent(
         model,
