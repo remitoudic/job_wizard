@@ -234,8 +234,7 @@ IMPORTANT INSTRUCTIONS:
 2. Start directly with {salutation_hint}.
 3. Do NOT include a signature. I will add this programmatically.
 4. Do NOT include your name or any placeholders like "[Your Name]" or "[Date]".
-5. Keep the letter between 200 and 400 words.
-6. Maintain a formal, business-appropriate tone.
+5. Maintain a formal, business-appropriate tone.
 
 Key requirements: {req_list}
 Candidate skills: {user_skills}
@@ -318,6 +317,15 @@ CUSTOM USER GUIDANCE:
                     agent_span.set_attribute("request_tokens", usage.request_tokens)
                     agent_span.set_attribute("response_tokens", usage.response_tokens)
                     agent_span.set_attribute("total_tokens", usage.total_tokens)
+
+                    # A letter cut off by the token limit is incomplete: fail this
+                    # attempt instead of hiding the cut behind a signature.
+                    response = getattr(res, "response", None)
+                    if getattr(response, "finish_reason", None) == "length":
+                        raise ValueError(
+                            f"Model {name} reached its output token limit "
+                            "before finishing the letter"
+                        )
 
                     # Post-process: Aggressive cleaning using heuristic cleaner
                     raw_output = res.output or ""

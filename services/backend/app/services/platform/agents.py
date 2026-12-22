@@ -48,7 +48,8 @@ def resolve_max_tokens(
     """
     Determine the appropriate max_tokens setting for a model and provider.
 
-    - Local Ollama uses 300 tokens for speed.
+    - Local Ollama uses OLLAMA_MAX_TOKENS (default 800), enough for the 150-250 words
+      requested by SIMPLE_SYSTEM_PROMPT in every supported language.
     - NVIDIA NIM rejects max_completion_tokens so None is returned.
     - Reasoning models receive >= 1500 tokens (default LLM_REASONING_MAX_TOKENS=2000),
       respecting provider-specific output ceilings such as CLoD's 2000-token cap.
@@ -56,7 +57,7 @@ def resolve_max_tokens(
       unless the provider config specifies an explicit override.
     """
     if not is_remote:
-        return 300
+        return settings.OLLAMA_MAX_TOKENS
 
     if provider_config and provider_config.get("name") == "nvidia":
         return None
@@ -317,6 +318,10 @@ def create_writing_agent(
     resolved_max_tokens = resolve_max_tokens(model_name, is_remote, provider_config)
     if resolved_max_tokens is not None:
         model_settings["max_tokens"] = resolved_max_tokens
+        if not is_remote:
+            # pydantic-ai sends the limit as `max_completion_tokens`, which Ollama
+            # ignores. Ollama's OpenAI-compatible API only honours `max_tokens`.
+            model_settings["extra_body"] = {"max_tokens": resolved_max_tokens}
 
     agent = Agent(
         model,

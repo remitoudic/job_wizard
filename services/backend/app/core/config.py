@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     # LLM Settings
     OLLAMA_HOST: str = "http://ollama:11434"
     OLLAMA_MODEL: str = "qwen3:4b-instruct-2507-q4_K_M"
+    OLLAMA_MAX_TOKENS: int = 800
 
     ENVIRONMENT: str = os.getenv(
         "ENVIRONMENT", "development"
