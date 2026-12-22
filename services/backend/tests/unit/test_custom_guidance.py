@@ -10,7 +10,13 @@ async def test_generate_cover_letter_with_custom_instructions():
         patch(
             "app.services.cover_letter.llm_service.create_writing_agent"
         ) as mock_create_agent,
-        patch("app.services.cover_letter.llm_service.settings"),
+        patch(
+            "app.services.cover_letter.llm_service.settings",
+            PROMPT_JOB_MAX_CHARS=6000,
+            PROMPT_CV_MAX_CHARS=6000,
+            LOCAL_PROMPT_JOB_MAX_CHARS=3000,
+            LOCAL_PROMPT_CV_MAX_CHARS=3000,
+        ),
     ):
         # Setup mock agent
         mock_agent = AsyncMock()
