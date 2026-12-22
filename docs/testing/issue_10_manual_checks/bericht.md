@@ -1,20 +1,55 @@
-# Verification Report — Issue #10: Free LLM API Failover Providers
+## Manuelle Prüfung zu Issue #10
 
-Reference: Issue #10 | Pull Request: [#11](https://github.com/remitoudic/job_wizard/pull/11) | Branch: `feat/10-free-llm-failover-providers`
+Alle Schritte bestanden.
 
-## Summary
+📄 **Prüfungs-PDF:** [issue-10.pdf](https://github.com/remitoudic/job_wizard/blob/feat/10-free-llm-failover-providers/docs/testing/issue_10_manual_checks/issue-10.pdf) (enthält alle Schritte und Screenshots).
 
-All 6 verification checks (5 live wire-level HTTP checks against a local `ThreadingHTTPServer` OpenAI-compatible mock server + the automated backend unit test & lint gate) **passed**.
+---
 
-> **Note on pre-existing test on `origin/main`:** `services/backend/tests/unit/test_crewai_integration.py::test_llm_service_spawns_crewai_task` fails identically on `origin/main` (commit `a536b88` updated `run_crewai_wrapper` in `llm_service.py` to append `STANDARD_SIGNATURE` without updating `test_crewai_integration.py`). It was left untouched as out of scope for Issue #10.
+### Schritt 1: Anonyme Endpunkte ohne Authorization-Header (OVHcloud)
 
-## Verification Checks
+- **Aktion:** create_custom_openai_provider() mit api_key='' und strip_auth_header=True gegen lokalen OVH-Mock aufgerufen, der Authorization-Header mit HTTP 401 ablehnt.
+- **Erwartet:** HTTP 200 OK und kein 'authorization'-Header auf der Leitung, selbst bei gesetztem OPENAI_API_KEY.
+- **Ergebnis:** Bestanden. HTTP 200 auf /ovh/v1/chat/completions; kein Authorization-Header gesendet.
 
-| #   | Check                                                       | Result        | Wire / Command Evidence                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --- | ----------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Anonymous `Authorization` header stripping                  | **Bestanden** | `POST /ovh/v1/chat/completions` returned `HTTP 200`; `authorization` header was completely absent on the wire even with `OPENAI_API_KEY` set in `os.environ` (server configured to reject any `Authorization` header with `HTTP 401`).                                                                                                                                                                                          |
-| 2   | Multi-tier cover letter failover & failover-only discipline | **Bestanden** | Stage sequence: `/groq/v1/chat/completions` (`429`) -> `/axforge/v1/chat/completions` (`429`) -> `/ovh/v1/chat/completions` (`200`, 10 total HTTP calls including OpenAI SDK 429 retries). Attempt 1 ran primary Groq only; tier-3 providers (`axforge`, `ovh`) ran only `model_1` (`qwen3.8-27b`, `Meta-Llama-3_3-70B-Instruct`) without spawning `model_2` or concurrent racers. Winner: `Ovh (Meta-Llama-3_3-70B-Instruct)`. |
-| 3   | Reasoning-safe `max_tokens` & empty-output rejection        | **Bestanden** | Wire JSON request body for `kilo-auto/free` sent `max_tokens=2000`; `openai/gpt-oss-120b` sent `max_tokens=2000` (`>= 1500`). Empty/whitespace cover letter output was rejected with `ValueError("... returned empty cover letter content")` instead of returning a signature-only letter.                                                                                                                                      |
-| 4   | CV parser failover on `429` & local Ollama fallback         | **Bestanden** | Stage sequence: `/groq/v1/chat/completions` (`429`) -> `/axforge/v1/chat/completions` (`200` -> valid `CVData`), and on subsequent `503` from `axforge` -> `/ollama/v1/chat/completions` (`200` -> valid `CVData`), totaling 8 HTTP calls. `report_rate_limit("groq")` and `report_rate_limit("axforge")` recorded cooldowns.                                                                                                   |
-| 5   | Production GDPR privacy gating (`ENVIRONMENT=production`)   | **Bestanden** | Under `ENVIRONMENT=production` with default flags, `get_failover_chain()` returned `['groq', 'axforge', 'clod']` and `get_nvidia_config()` returned `None` (`kilo`, keyless `ovh`, OpenRouter `:free`, and NVIDIA free excluded). With `OVH_API_KEY` configured, authenticated `ovh` remained enabled (`['groq', 'axforge', 'clod', 'ovh']`).                                                                                   |
-| 6   | Automated unit tests & lint gate                            | **Bestanden** | `uv run --no-sync pytest tests/unit/ -v --ignore=tests/unit/test_crewai_integration.py`: **97 passed** (including all 9 new tests in `tests/unit/test_free_llm_failover.py`). `ruff check` and `ruff format --check` passed with `0` issues across all modified/added Python files.                                                                                                                                             |
+![Schritt 1: Anonyme Endpunkte ohne Authorization-Header (OVHcloud)](docs/testing/issue_10_manual_checks/schritt1.png)
+
+### Schritt 2: Mehrstufiges Failover & Failover-Only-Disziplin
+
+- **Aktion:** Anschreiben-Generierung mit Groq=429, AxForge=429 und OVH (anonym)=200 ausgeführt.
+- **Erwartet:** Attempt 1 nutzt nur Groq; Tier-3-Provider werden erst nach 429 und nur mit model_1 aufgerufen; OVH liefert das Anschreiben.
+- **Ergebnis:** Bestanden. Ablauf groq -> axforge -> ovh mit Einzelmodell-Failover; Gewinner: Ovh (Meta-Llama-3_3-70B-Instruct).
+
+![Schritt 2: Mehrstufiges Failover & Failover-Only-Disziplin](docs/testing/issue_10_manual_checks/schritt2.png)
+
+### Schritt 3: Reasoning-sichere max_tokens & Schutz vor leeren Antworten
+
+- **Aktion:** Reasoning-Modelle (kilo-auto/free, openai/gpt-oss-120b) gegen den HTTP-Server aufgerufen und leere Antwort simuliert.
+- **Erwartet:** Wire-Payload enthält max_tokens >= 1500 und leere Ausgaben werden mit ValueError abgewiesen.
+- **Ergebnis:** Bestanden. kilo-auto/free=2000, gpt-oss-120b=2000 Tokens; leere Ausgabe abgewiesen.
+
+![Schritt 3: Reasoning-sichere max_tokens & Schutz vor leeren Antworten](docs/testing/issue_10_manual_checks/schritt3.png)
+
+### Schritt 4: CV-Parser-Failover bei HTTP 429 & Ollama-Fallback
+
+- **Aktion:** CVParserService.\_structure_with_llm() mit Groq=429 -> AxForge=200 und anschließend AxForge=503 -> Ollama=200 getestet.
+- **Erwartet:** Rate-Limit wird gemeldet und strukturiertes CVData wird über Failover bzw. Ollama geliefert.
+- **Ergebnis:** Bestanden. Groq 429 -> AxForge sowie 503 -> lokales Ollama lieferten valides CVData.
+
+![Schritt 4: CV-Parser-Failover bei HTTP 429 & Ollama-Fallback](docs/testing/issue_10_manual_checks/schritt4.png)
+
+### Schritt 5: Produktions-Datenschutz-Gating (ENVIRONMENT=production)
+
+- **Aktion:** get_failover_chain() und get_nvidia_config() unter ENVIRONMENT=production mit Standard-Flags und Opt-In geprüft.
+- **Erwartet:** Kilo, keyloses OVH, OpenRouter :free und NVIDIA sind standardmäßig deaktiviert; AxForge, CLoD und OVH mit API-Key bleiben aktiv.
+- **Ergebnis:** Bestanden. Standard-Produktionskette=['groq', 'axforge', 'clod'], NVIDIA=None; mit OVH_API_KEY=['groq', 'axforge', 'clod', 'ovh'].
+
+![Schritt 5: Produktions-Datenschutz-Gating (ENVIRONMENT=production)](docs/testing/issue_10_manual_checks/schritt5.png)
+
+### Schritt 6: Automatisierte Unit-Tests (98/98) & GitHub Actions CI
+
+- **Aktion:** Backend-Unit-Test-Suite (tests/unit) im CI-äquivalenten Venv sowie GitHub Actions Run #51045746884 geprüft.
+- **Erwartet:** Alle Unit-Tests und alle CI-Jobs (Backend Tests, Frontend Tests, Lint & Format) bestehen.
+- **Ergebnis:** Bestanden. 98 passed, 15 warnings in 4.31s; GitHub Actions Run #51045746884 vollständig grün.
+
+![Schritt 6: Automatisierte Unit-Tests (98/98) & GitHub Actions CI](docs/testing/issue_10_manual_checks/schritt6.png)
