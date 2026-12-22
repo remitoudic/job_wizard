@@ -19,6 +19,7 @@
 	import SEO from '$lib/components/SEO.svelte';
 	import ContextPreview from '$lib/components/ContextPreview.svelte';
 	import { generateCoverLetterFilename } from '$lib/pdfUtils';
+	import { editVersion, personalise, type LetterVersion } from '$lib/letterVersions';
 	let jobUrl = '';
 	let userName = '';
 	let duplicateCheckResult: any = null;
@@ -326,13 +327,7 @@
 	}
 
 	// Multiple cover letter versions
-	let allCoverLetters: Array<{
-		text: string;
-		rawText: string; // Store original with [Your Name]
-		source: string;
-		status?: string;
-		unverifiedFacts?: string[];
-	}> = [];
+	let allCoverLetters: LetterVersion[] = [];
 	let currentVersionIndex = 0;
 	// Claims the backend could not find in the job or CV and that are still in the text
 	$: unverifiedFacts = (allCoverLetters[currentVersionIndex]?.unverifiedFacts || []).filter(
@@ -340,45 +335,20 @@
 	);
 	let isLoadingAlternatives = false;
 
-	// Function to replace [Your Name] placeholder with actual name
+	// Put the current name into every version and refresh the visible letter
 	function updateNameInCoverLetter() {
-		// Use the raw text of the current version as source
-		const currentVersion = allCoverLetters[currentVersionIndex];
-		const sourceText = currentVersion ? currentVersion.rawText : originalCoverLetter || coverLetter;
+		const fullName = `${firstName} ${surname}`.trim();
+		if (fullName) editableName = fullName;
+		allCoverLetters = allCoverLetters.map((version) => personalise(version, fullName));
+		showCurrentVersion();
+	}
 
-		if (sourceText && (firstName || surname)) {
-			const fullName = `${firstName} ${surname}`.trim();
-			if (fullName) {
-				// Replace [Your Name] with actual name
-				// Always do a fresh replacement from raw source
-				// Try case-insensitive and optional brackets
-				let newText = sourceText.replace(/\[?Your Name\]?/gi, fullName);
-
-				// Fallback: If no replacement happened, try to find "Sincerely," and replace the line after
-				if (
-					newText === sourceText &&
-					(newText.includes('Sincerely,') || newText.includes('Best regards,'))
-				) {
-					// Regex to find Sincerely, followed by newlines and then ANY text to the end or double newline
-					// This assumes the signature is the last thing or separated
-					newText = newText.replace(/(Sincerely,|Best regards,)\s+[\s\S]+?$/i, `$1\n\n${fullName}`);
-				}
-
-				// Always update editableName for the header preview
-				editableName = fullName;
-
-				// Only update body if it changed (e.g. placeholder found and replaced)
-				if (newText !== coverLetter) {
-					coverLetter = newText;
-
-					// Update the current version in the list too (processed text)
-					if (allCoverLetters[currentVersionIndex]) {
-						allCoverLetters[currentVersionIndex].text = coverLetter;
-					}
-					invalidatePdf();
-				}
-			}
-		}
+	function showCurrentVersion() {
+		const version = allCoverLetters[currentVersionIndex];
+		if (!version) return;
+		if (version.text !== coverLetter) invalidatePdf();
+		coverLetter = version.text;
+		source = version.source;
 	}
 
 	async function handleParseJob(advance = true) {
@@ -556,16 +526,8 @@
 					};
 					allCoverLetters = [primaryVersion, ...allCoverLetters.slice(1)];
 
-					// Only update the active text if we are still on the primary version
-					if (currentVersionIndex === 0) {
-						coverLetter = data.text;
-						originalCoverLetter = data.text;
-						source = data.source;
-
-						if (firstName || surname) {
-							updateNameInCoverLetter();
-						}
-					}
+					originalCoverLetter = data.text;
+					updateNameInCoverLetter();
 
 					// As soon as the first letter is produced, go to step 3
 					if ($step !== 3) {
@@ -781,10 +743,7 @@
 				// Update list
 				allCoverLetters = mapped;
 
-				// If we have a name set, re-run update for current index to ensure it's processed
-				if (firstName || surname) {
-					updateNameInCoverLetter();
-				}
+				updateNameInCoverLetter();
 
 				if (!isComplete) {
 					// Poll again
@@ -803,25 +762,11 @@
 	}
 
 	function switchVersion(index: number) {
-		if (index >= 0 && index < allCoverLetters.length) {
-			currentVersionIndex = index;
-
-			// Start with raw text
-			coverLetter = allCoverLetters[index].rawText;
-			source = allCoverLetters[index].source;
-
-			// If we have name set, apply it immediately
-			if (firstName || surname) {
-				// This function uses currentVersionIndex and updates coverLetter and allCoverLetters[i].text
-				updateNameInCoverLetter();
-			} else {
-				// Just update text
-				allCoverLetters[index].text = coverLetter;
-			}
-
-			// Invalidate PDF when switching versions
-			invalidatePdf();
-		}
+		if (!allCoverLetters[index]) return;
+		// Keep text that is still in the open editor
+		if (isEditing) saveEdit();
+		currentVersionIndex = index;
+		updateNameInCoverLetter();
 	}
 
 	function handleManualSubmit() {
@@ -1060,11 +1005,15 @@
 	}
 
 	function saveEdit() {
-		coverLetter = tempCoverLetter;
 		isEditing = false;
-		// Update the current version in the list too so switching doesn't lose it
+		if (tempCoverLetter === coverLetter) return;
+		coverLetter = tempCoverLetter;
+		// Update the version in the list too, so switching doesn't lose the edit
 		if (allCoverLetters[currentVersionIndex]) {
-			allCoverLetters[currentVersionIndex].text = coverLetter;
+			allCoverLetters[currentVersionIndex] = editVersion(
+				allCoverLetters[currentVersionIndex],
+				coverLetter
+			);
 		}
 		invalidatePdf();
 	}
