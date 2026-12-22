@@ -51,8 +51,8 @@ export async function startGeneration(): Promise<FakeEventSource> {
 	await fireEvent.input(screen.getByPlaceholderText(/linkedin\.com\/jobs/i), {
 		target: { value: 'https://linkedin.com/jobs/123' }
 	});
-	// Parsing the job also starts the generation
 	await fireEvent.click(screen.getByText('Next Step'));
+	await fireEvent.click(await screen.findByRole('button', { name: 'Generate Cover Letter' }));
 	await waitFor(() => expect(FakeEventSource.last?.onmessage).toBeTruthy());
 	return FakeEventSource.last;
 }
