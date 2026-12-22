@@ -19,6 +19,12 @@ from app.services.cover_letter.prompt_context import (
     truncate_text,
 )
 
+from app.services.cover_letter.style_guide import (
+    LOCAL_LETTER_WORDS,
+    STYLES,
+    writing_rules,
+)
+
 JOB = "You will build event pipelines in Kafka for our logistics platform."
 
 
@@ -180,3 +186,14 @@ async def test_route_fills_skills_from_stored_cv(sent, expected):
     data = client.start_workflow.call_args.args[1]
     assert data["user_skills"] == expected
     assert ("Skills: Kafka, Go" in data["context_text"]) is bool(sent)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language", list(STYLES))
+async def test_every_prompt_uses_the_shared_style_guide(language):
+    prompts = await _prompts(language=language)
+    assert writing_rules(language, LOCAL_LETTER_WORDS) in prompts["local"]
+    assert STYLES[language].example not in prompts["local"]
+    for name in ("groq-1", "groq-2", "nvidia-1"):
+        assert writing_rules(language) in prompts[name]
+        assert STYLES[language].example in prompts[name]

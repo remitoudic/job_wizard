@@ -21,6 +21,7 @@ from crewai import Agent, Task, Crew, Process
 from langchain_openai import ChatOpenAI
 
 from app.services.cover_letter.prompt_context import fit_cv_text
+from app.services.cover_letter.style_guide import get_style, writing_rules
 from app.services.platform.llm_provider_service import llm_provider_service
 from app.core.config import settings
 
@@ -227,33 +228,8 @@ def run_crewai_generation(
     candidates = get_candidate_configs()
     last_error = None
 
-    lang_lower = (language or "english").lower()
-    if lang_lower == "german":
-        salutation_hint = "Sehr geehrte Damen und Herren,"
-        lang_style_guide = (
-            "Write in natural, idiomatic formal German (Sie-Form) following modern German "
-            "Bewerbungsschreiben standards: confident, concrete, and free of stiff translations from English. "
-            "End the final body paragraph with a natural German call to action (e.g. 'Über die Gelegenheit, "
-            "mich in einem persönlichen Gespräch vorzustellen, freue ich mich sehr.')."
-        )
-    elif lang_lower == "french":
-        salutation_hint = "Madame, Monsieur,"
-        lang_style_guide = (
-            "Write in natural, idiomatic formal French (vouvoiement) following the classic 'Vous, Moi, Nous' "
-            "Lettre de Motivation flow: connect the company's challenges, the candidate's concrete achievements, "
-            "and the shared value of collaborating, ending with a polite, confident French closing sentence."
-        )
-    elif lang_lower == "spanish":
-        salutation_hint = "Estimado/a Responsable de Selección,"
-        lang_style_guide = (
-            "Write in natural, idiomatic formal Spanish (Carta de Presentación standard), "
-            "using fluent professional prose and ending with a courteous invitation for an interview."
-        )
-    else:
-        salutation_hint = (
-            f"Dear Hiring Manager at {company}," if company else "Dear Hiring Manager,"
-        )
-        lang_style_guide = "Write in crisp, natural British English with an authentic, executive human voice."
+    style = get_style(language)
+    rules = writing_rules(language)
 
     for candidate_config in candidates:
         provider_name = candidate_config.get("name", "unknown")
@@ -323,8 +299,7 @@ def run_crewai_generation(
                 backstory=(
                     "A seasoned literary and business editor with a sharp ear for rhythm and authenticity. "
                     "You eliminate robotic transitions ('Separately,', 'Furthermore,', 'In addition,'), "
-                    "repetitive paragraph endings, defensive hedging ('I can adapt to...'), and AI clichés "
-                    "('delve', 'testament to', 'thrilled', 'fast-paced environment'). You ensure the letter "
+                    "repetitive paragraph endings, defensive hedging ('I can adapt to...') and clichés. You ensure the letter "
                     "reads like it was thoughtfully written by a top-tier professional."
                 ),
                 verbose=True,
@@ -372,21 +347,16 @@ def run_crewai_generation(
                 description=f"""
                 Using the Analyst's Evidence & Narrative Dossier and the Candidate Background below, write a standout cover letter for the {job_title} role at {company}.
 
-                REQUIRED 4-PARAGRAPH STRUCTURE (after the salutation):
-                - Salutation: Start directly with `{salutation_hint}` followed by a blank line.
-                - Paragraph 1 (The Hook & Value Proposition, ~50-70 words): State the role ({job_title}) and company ({company}) naturally while leading with a strong, grounded thesis about the candidate's core expertise and why {company}'s product/engineering challenges resonate with their work.
-                - Paragraph 2 (Primary Career Proof, ~85-115 words): Develop Narrative Theme 1 into a cohesive paragraph. Cite real employer names, systems built, technical stack, and measurable results from the dossier/background, weaving in naturally how this experience applies to {company}.
-                - Paragraph 3 (Complementary Proof & Execution Mindset, ~75-100 words): Develop Narrative Theme 2 (e.g., large-scale pipelines, operational reliability, architecture, or cross-functional leadership) with smooth narrative flow from Paragraph 2. Show how the candidate thinks and delivers in production.
-                - Paragraph 4 (Confident Call to Action, ~35-50 words): Close warmly and confidently, welcoming the opportunity to discuss how their background can support {company}'s roadmap.
+                PARAGRAPH PLAN (after the salutation `{style.salutation}`):
+                - Paragraph 1 (Hook): Name the role and company naturally and lead with a grounded thesis about why {company}'s challenges match the candidate's expertise.
+                - Paragraph 2 (Primary proof): Develop Narrative Theme 1 into one cohesive paragraph.
+                - Paragraph 3 (Complementary proof): Develop Narrative Theme 2 with a smooth transition from Paragraph 2.
+                - Paragraph 4 (Call to action): Close warmly and confidently in two sentences.
 
-                CRITICAL WRITING & FORMATTING RULES:
-                1. OUTPUT BODY ONLY: Start with `{salutation_hint}` and end with Paragraph 4. Do NOT include any header, addresses, date, or closing signature ('Sincerely, [Name]')—the template system appends the signature automatically.
-                2. NO CHOPPY LIST PARAGRAPHS: Write exactly 4 well-crafted body paragraphs. Never write 5-6 short, disconnected mini-paragraphs.
-                3. NO REPETITIVE FORMULA: Do NOT end every paragraph with a mechanical sentence like "This mirrors {company}'s stack and shows my ability to..." or "This prepares me for {company}'s challenges." Let the achievements speak for themselves and vary how you connect them to {company}.
-                4. NO DEFENSIVE / APOLOGETIC LINES: Never mention skills the candidate lacks or write defensive sentences like "My primary experience is X, though I can adapt to Y."
-                5. PRESERVE REAL CONTEXT: Use the candidate's real company/employer names and concrete metrics from their background instead of vague phrases like "In a previous role" or "Separately, I built".
-                6. LANGUAGE & TONE: {lang_style_guide} Total length: 240 to 340 words.
-                7. CUSTOM GUIDANCE: {custom_instructions if custom_instructions else "None"}
+                RULES:
+                {rules}
+
+                CUSTOM GUIDANCE: {custom_instructions if custom_instructions else "None"}
 
                 Candidate Background Reference:
                 {fit_cv_text(context_text, settings.PROMPT_CV_MAX_CHARS) if context_text else "See Analyst Dossier."}
@@ -401,19 +371,15 @@ def run_crewai_generation(
                 Review and elevate the Copywriter's cover letter draft for {job_title} at {company}.
 
                 EDITORIAL CHECKLIST:
-                1. FLOW & COHESION: Ensure the letter consists of 3 to 4 rich, smoothly transitioning paragraphs after `{salutation_hint}`. If the draft has 5+ short or choppy paragraphs, merge related ideas into cohesive paragraphs with natural transitions.
-                2. ELIMINATE ROBOTIC PATTERNS:
-                   - Remove awkward transition words at the start of paragraphs ("Separately,", "Furthermore,", "Additionally,", "Moreover,").
-                   - Remove repetitive tail sentences that mechanically repeat "This aligns with {company}..." or "This mirrors {company}'s stack..." at the end of multiple paragraphs.
-                   - Remove any defensive or hedging statements ("I can adapt to...", "While my primary framework is...").
-                   - Remove AI clichés ("delve", "testament to", "thrilled", "fast-paced environment", "hit the ground running") and replace spaced hyphens (" - ") with proper commas or periods.
-                3. PRESERVE SUBSTANCE: Keep all real employer names, technologies, and concrete metrics/numbers intact. Do NOT strip out specific achievements into generic statements.
-                4. STRICT BODY-ONLY FORMAT:
-                   - Must begin directly with `{salutation_hint}`
-                   - Must end with the final call-to-action sentence inviting a conversation/interview.
-                   - Must NOT contain any header, date, address block, or sign-off ('Sincerely,', 'Best regards,', candidate name, or placeholders).
-                5. LANGUAGE & WORD COUNT: Ensure fluent, idiomatic {language} ({lang_style_guide}) between 240 and 340 words.
-                6. Output ONLY the final polished cover letter body text—no commentary, no markdown fences, no notes.
+                - Merge short or choppy paragraphs into 3 to 4 paragraphs that flow naturally.
+                - Remove mechanical sentences that repeat how the candidate matches {company}, and any defensive statements.
+                - Keep all real employer names, technologies and numbers.
+                - Correct every violation of the rules below.
+
+                RULES:
+                {rules}
+
+                Output ONLY the final letter.
                 """,
                 expected_output="The final, publication-ready cover letter body text starting with the salutation.",
                 agent=editor,
