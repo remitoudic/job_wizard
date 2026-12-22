@@ -49,7 +49,7 @@ def resolve_max_tokens(
     Determine the appropriate max_tokens setting for a model and provider.
 
     - Local Ollama uses OLLAMA_MAX_TOKENS (default 800), enough for the 150-250 words
-      requested by SIMPLE_SYSTEM_PROMPT in every supported language.
+      requested by LOCAL_LETTER_WORDS in every supported language.
     - NVIDIA NIM rejects max_completion_tokens so None is returned.
     - Reasoning models receive >= 1500 tokens (default LLM_REASONING_MAX_TOKENS=2000),
       respecting provider-specific output ceilings such as CLoD's 2000-token cap.
@@ -186,36 +186,13 @@ class CoverLetterResult(BaseModel):
 
 # --- Prompts ---
 
-SIMPLE_SYSTEM_PROMPT = (
-    "You are a professional Career Coach. Write a concise, professional cover letter based on the job details.\n"
-    "Structure:\n"
-    "1. Salutation (e.g. 'Dear Hiring Manager,')\n"
-    "2. Hook: State role and company.\n"
-    "3. Body: 2 paragraphs matching skills to requirements.\n"
-    "4. Closing: Professional sign-off.\n"
-    "5. Signature: 'Sincerely,' followed by '[Your Name]'.\n\n"
-    "Constraints:\n"
-    "- Tone: Professional and direct.\n"
-    "- Format: PLAIN TEXT ONLY. No placeholders.\n"
-    "- Length: 150-250 words.\n"
-    "- Output: The cover letter ONLY. No intro/outro.\n"
-    "- Finish with: 'Sincerely,\n[Your Name]'"
+# The writing rules live in app/services/cover_letter/style_guide.py and are part of
+# the user prompt, because they depend on the language of the letter.
+WRITER_SYSTEM_PROMPT = (
+    "You are an experienced career coach who writes cover letters that sound human "
+    "and are tailored to one job. Follow the rules in the request exactly. "
+    "Return only the letter."
 )
-
-FEW_SHOT_EXAMPLE = """
-Dear Hiring Manager,
-
-I am writing to express my strong interest in the Senior Software Engineer position at TechFlow, as advertised. With over six years of experience building scalable distributed systems and a deep expertise in Python and cloud architecture, I am confident in my ability to hit the ground running and contribute immediately to your engineering team.
-
-In my current role at DataSystems, I led the migration of a monolithic legacy application to a microservices architecture using Python and AWS, which helped reduce deployment time by 40% and improved system reliability. I also spearheaded the adoption of Docker for our development environments, ensuring consistent testing and production deployments. My technical background in high-performance computing directly aligns with TechFlow's mission to process real-time data at scale.
-
-Beyond my technical skills, I pride myself on being a proactive collaborator. I have successfully mentored three junior developers, guiding them through complex architectural decisions and code reviews. I am eager to bring this same dedication to technical excellence and team growth to TechFlow.
-
-Thank you for considering my application. I welcome the opportunity to discuss how my background in backend engineering and cloud infrastructure can support TechFlow’s upcoming product roadmap.
-
-Sincerely,
-[Your Name]
-"""
 
 # --- Agents ---
 
@@ -285,35 +262,10 @@ def create_writing_agent(
         )
         model = OpenAIModel(model_name=model_name, provider=provider)
 
-    # Define default system prompt (Complex/Few-Shot)
-    system_prompt = (
-        "You are an expert Career Coach and Professional Writer. Your task is to write a persuasive, "
-        "highly tailored cover letter based on the provided job details and candidate profile.\n\n"
-        "Structure:\n"
-        "1. Salutation: Professional greeting (e.g., 'Dear Hiring Manager,').\n"
-        "2. Opening: Hook the reader by stating the role/company and a key value proposition immediately.\n"
-        "3. Body: 2-3 concise paragraphs mapping the candidate's skills and experience directly to the job requirements. Use specific accomplishments.\n"
-        "4. Closing: Professional call to action and sign-off.\n"
-        "5. Signature: 'Sincerely,' followed by the placeholder '[Your Name]'.\n\n"
-        "EXAMPLE OF HIGH QUALITY (Mimic the tone and structure, do NOT copy content):\n"
-        "--------------------------------------------------\n"
-        f"{FEW_SHOT_EXAMPLE}\n"
-        "--------------------------------------------------\n\n"
-        "Constraints:\n"
-        "- Tone: Professional, confident, and business-appropriate. Avoid robotic phrases.\n"
-        "- Format: PLAIN TEXT ONLY. No Markdown, no bolding, no headers, and no placeholders.\n"
-        "- Length: 200-400 words.\n"
-        "- Quality: Focus on impact and specific achievements. Avoid generic fluff.\n"
-        "- Output: Return ONLY the cover letter text. No introductory remarks or meta-commentary. Use '[Your Name]' as the signature."
-    )
-
     model_settings: dict = {
         "temperature": 0.7,
         "top_p": 0.9,
     }
-
-    if not is_remote:
-        system_prompt = SIMPLE_SYSTEM_PROMPT
 
     resolved_max_tokens = resolve_max_tokens(model_name, is_remote, provider_config)
     if resolved_max_tokens is not None:
@@ -326,7 +278,7 @@ def create_writing_agent(
     agent = Agent(
         model,
         output_type=str,
-        system_prompt=system_prompt,
+        system_prompt=WRITER_SYSTEM_PROMPT,
         model_settings=model_settings,
     )
     return agent

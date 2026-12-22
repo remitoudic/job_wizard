@@ -110,7 +110,7 @@ async def test_only_cut_off_letters_raise_an_error():
 
 
 @pytest.mark.asyncio
-async def test_length_is_requested_only_by_the_system_prompt():
+async def test_length_is_requested_exactly_once():
     local = _agent("Dear Hiring Manager,\n\nComplete letter.", "stop")
     await _generate(local, _agent("Dear Hiring Manager,\n\nComplete letter.", "stop"))
-    assert "words" not in local.run.call_args.args[0]
+    assert local.run.call_args.args[0].count("150 to 250 words") == 1

@@ -16,6 +16,13 @@ from app.services.cover_letter.prompt_context import (
     fit_cv_text,
     truncate_text,
 )
+from app.services.cover_letter.style_guide import (
+    LETTER_WORDS,
+    LOCAL_LETTER_WORDS,
+    sign_letter,
+    style_example,
+    writing_rules,
+)
 from app.services.platform.agents import create_extraction_agent, create_writing_agent
 from app.services.platform.llm_provider_service import (
     classify_provider_error,
@@ -218,64 +225,14 @@ class LLMService:
         # Build optimized prompt (concise for speed)
         job_description = clean_job_text(job_description)
 
-        # Language-specific instructions
-        is_german = language.lower() == "german"
-        is_french = language.lower() == "french"
-        is_spanish = language.lower() == "spanish"
-
-        if is_german:
-            lang_block = """
-LANGUAGE: Write the ENTIRE letter in German (Deutsch).
-- Use formal German throughout.
-- Salutation: "Sehr geehrte Damen und Herren," (or personalized if recipient name is known).
-- Do NOT write in English. Every word must be in German.
-- Tone: Formal, structured, professional (Bewerbungsschreiben standard)."""
-            STANDARD_SIGNATURE = "\n\nMit freundlichen Grüßen\n\n[Ihr Name]"
-            salutation_hint = (
-                '"Sehr geehrte/r [Name]," (or "Sehr geehrte Damen und Herren,")'
-            )
-        elif is_french:
-            lang_block = """
-LANGUAGE: Write the ENTIRE letter in French (Français).
-- Use formal French ("vouvoiement") throughout.
-- Salutation: "Madame, Monsieur,".
-- Do NOT write in English. Every word must be in French.
-- Structure: Follow the "Vous, Moi, Nous" standard for French cover letters.
-- Tone: Professional, motivated, and formal (Lettre de Motivation)."""
-            STANDARD_SIGNATURE = "\n\nCordialement,\n\n[Votre Nom]"
-            salutation_hint = '"Madame, Monsieur,"'
-        elif is_spanish:
-            lang_block = """
-LANGUAGE: Write the ENTIRE letter in Spanish (Español).
-- Use formal Spanish throughout.
-- Salutation: "A quien corresponda,".
-- Do NOT write in English. Every word must be in Spanish.
-- Tone: Professional, formal, and persuasive (Carta de Presentación standard)."""
-            STANDARD_SIGNATURE = "\n\nUn cordial saludo,\n\n[Su nombre]"
-            salutation_hint = '"A quien corresponda,"'
-        else:
-            lang_block = "\nLANGUAGE: Write in British English."
-            STANDARD_SIGNATURE = "\n\nSincerely,\n\n[Your Name]"
-            salutation_hint = '"Dear Hiring Manager," (or similar)'
-
-        # Shared base instructions
-        base_prompt = f"""Write a professional cover letter applying to {company} as {job_title}.
-{lang_block}
-
-IMPORTANT INSTRUCTIONS:
-1. OUTPUT BODY ONLY. Do NOT include a header, address block, date, or contact info.
-2. Start directly with {salutation_hint}.
-3. Do NOT include a signature. I will add this programmatically.
-4. Do NOT include your name or any placeholders like "[Your Name]" or "[Date]".
-5. Maintain a formal, business-appropriate tone.
-
-CUSTOM USER GUIDANCE:
-{custom_instructions if custom_instructions else "None provided."}
-"""
-
-        def add_reference_material(job_limit: int, cv_limit: int) -> str:
-            """Append the job and candidate details, shortened to the given limits."""
-            sections = []
+        def build_prompt(rules: str, job_limit: int, cv_limit: int) -> str:
+            """Combine the rules with the job and candidate details."""
+            sections = [
+                f"Write a cover letter applying to {company} as {job_title}.",
+                f"RULES:\n{rules}",
+            ]
+            if custom_instructions:
+                sections.append(f"CUSTOM USER GUIDANCE:\n{custom_instructions}")
             if requirements:
                 sections.append(f"KEY REQUIREMENTS: {', '.join(requirements[:5])}")
             if job_description:
@@ -289,13 +246,19 @@ CUSTOM USER GUIDANCE:
                 sections.append(
                     f"CANDIDATE BACKGROUND:\n{fit_cv_text(context_text, cv_limit)}"
                 )
-            return "\n\n".join([base_prompt.rstrip(), *sections])
+            return "\n\n".join(sections)
 
-        prompt = add_reference_material(
-            settings.PROMPT_JOB_MAX_CHARS, settings.PROMPT_CV_MAX_CHARS
+        prompt = build_prompt(
+            f"{writing_rules(language, LETTER_WORDS)}\n\n{style_example(language)}",
+            settings.PROMPT_JOB_MAX_CHARS,
+            settings.PROMPT_CV_MAX_CHARS,
         )
-        local_prompt = add_reference_material(
-            settings.LOCAL_PROMPT_JOB_MAX_CHARS, settings.LOCAL_PROMPT_CV_MAX_CHARS
+        # No example for the local model: small models tend to copy its content,
+        # and it would use up a large part of the context window.
+        local_prompt = build_prompt(
+            writing_rules(language, LOCAL_LETTER_WORDS),
+            settings.LOCAL_PROMPT_JOB_MAX_CHARS,
+            settings.LOCAL_PROMPT_CV_MAX_CHARS,
         )
 
         # Dynamic retry budget across configured failover tiers
@@ -380,17 +343,7 @@ CUSTOM USER GUIDANCE:
                             f"Model {name} returned empty cover letter content"
                         )
 
-                    # Append standard signature
-                    final_text = f"{clean_text}{STANDARD_SIGNATURE}"
-
-                    # Replace name placeholder
-                    display_name = user_name if user_name else "[Your Name]"
-                    final_text = (
-                        final_text.replace("[Your Name]", display_name)
-                        .replace("[Ihr Name]", display_name)
-                        .replace("[Votre Nom]", display_name)
-                        .replace("[Su nombre]", display_name)
-                    )
+                    final_text = sign_letter(clean_text, language, user_name)
 
                     usage_dict = (
                         {
@@ -500,14 +453,7 @@ CUSTOM USER GUIDANCE:
                                 custom_instructions,
                             )
                             clean_text = LLMService.clean_model_output(text)
-                            final_text = f"{clean_text}{STANDARD_SIGNATURE}"
-                            display_name = user_name if user_name else "[Your Name]"
-                            final_text = (
-                                final_text.replace("[Your Name]", display_name)
-                                .replace("[Ihr Name]", display_name)
-                                .replace("[Votre Nom]", display_name)
-                                .replace("[Su nombre]", display_name)
-                            )
+                            final_text = sign_letter(clean_text, language, user_name)
                             return {
                                 "output": final_text,
                                 "source": "CrewAI Agency",
