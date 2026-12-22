@@ -20,6 +20,7 @@ import httpx
 from crewai import Agent, Task, Crew, Process
 from langchain_openai import ChatOpenAI
 
+from app.services.cover_letter.prompt_context import fit_cv_text
 from app.services.platform.llm_provider_service import llm_provider_service
 from app.core.config import settings
 
@@ -388,7 +389,7 @@ def run_crewai_generation(
                 7. CUSTOM GUIDANCE: {custom_instructions if custom_instructions else "None"}
 
                 Candidate Background Reference:
-                {context_text[:2000] if context_text else "See Analyst Dossier."}
+                {fit_cv_text(context_text, settings.PROMPT_CV_MAX_CHARS) if context_text else "See Analyst Dossier."}
                 """,
                 expected_output="A cohesive 4-paragraph cover letter body starting with the salutation and ending with a call-to-action paragraph.",
                 agent=copywriter,

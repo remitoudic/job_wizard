@@ -86,6 +86,13 @@ class Settings(BaseSettings):
     ALLOW_PROMPT_LOGGING_PROVIDERS: bool = False
     ALLOW_KEYLESS_PROVIDERS_IN_PRODUCTION: bool = False
 
+    # Prompt input limits in characters. Remote limits fit free tiers with
+    # per-minute token quotas; local limits fit Ollama's 4,096-token context.
+    PROMPT_JOB_MAX_CHARS: int = 6000
+    PROMPT_CV_MAX_CHARS: int = 6000
+    LOCAL_PROMPT_JOB_MAX_CHARS: int = 3000
+    LOCAL_PROMPT_CV_MAX_CHARS: int = 3000
+
     # LlamaCloud Settings (CV Parsing)
     LLAMA_CLOUD_API_KEY: str = ""
 

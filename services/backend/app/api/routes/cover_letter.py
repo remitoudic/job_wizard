@@ -84,7 +84,12 @@ async def generate_cover_letter(request: CoverLetterRequest):
                         prose.append("")
 
                     if cv_dict.get("skills"):
-                        prose.append(f"Skills: {', '.join(cv_dict['skills'])}")
+                        skills = ", ".join(cv_dict["skills"])
+                        if workflow_data.get("user_skills"):
+                            prose.append(f"Skills: {skills}")
+                        else:
+                            # The prompts have their own field for skills
+                            workflow_data["user_skills"] = skills
 
                     workflow_data["context_text"] = "\n".join(prose)
             except Exception:
