@@ -151,7 +151,13 @@
 		"show_context": "Voir les informations",
 		"hide_context": "Masquer les informations",
 		"preview": "Aperçu",
-		"url_example": "p. ex. https://www.linkedin.com/jobs/view/..."
+		"url_example": "p. ex. https://www.linkedin.com/jobs/view/...",
+		"shorter": "Plus courte",
+		"more_formal": "Plus formelle",
+		"rewrite_paragraph": "Réécrire ce paragraphe",
+		"undo": "Annuler la réécriture",
+		"rewriting": "Réécriture en cours...",
+		"rewrite_failed": "Le texte n'a pas pu être réécrit. Votre lettre est inchangée."
 	},
 	"login": {
 		"welcome_back": "Ravi de vous revoir",

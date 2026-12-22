@@ -151,7 +151,13 @@
 		"show_context": "Show information",
 		"hide_context": "Hide information",
 		"preview": "Preview",
-		"url_example": "e.g. https://www.linkedin.com/jobs/view/..."
+		"url_example": "e.g. https://www.linkedin.com/jobs/view/...",
+		"shorter": "Shorter",
+		"more_formal": "More formal",
+		"rewrite_paragraph": "Rewrite this paragraph",
+		"undo": "Undo",
+		"rewriting": "Rewriting...",
+		"rewrite_failed": "The text could not be rewritten. Your letter is unchanged."
 	},
 	"login": {
 		"welcome_back": "Welcome Back",

@@ -13,6 +13,8 @@
 		saveApplication,
 		checkDuplicateApplication,
 		getUserCVs,
+		rewriteLetter,
+		type RewriteAction,
 		API_URL
 	} from '$lib/api';
 	import { auth } from '../stores/auth';
@@ -21,7 +23,13 @@
 	import { generateCoverLetterFilename } from '$lib/pdfUtils';
 	import { watchJob, type ConnectionState } from '$lib/jobEvents';
 	import { clearDraft, loadDraft, saveDraft } from '$lib/draft';
-	import { editVersion, personalise, type LetterVersion } from '$lib/letterVersions';
+	import {
+		applyRewrite,
+		editVersion,
+		personalise,
+		undoRewrite,
+		type LetterVersion
+	} from '$lib/letterVersions';
 	let jobUrl = '';
 	let userName = '';
 	let duplicateCheckResult: any = null;
@@ -1119,6 +1127,7 @@
 		originalCoverLetter = '';
 		isEditing = false;
 		tempCoverLetter = '';
+		rewriteError = '';
 		source = '';
 		invalidatePdf();
 	}
@@ -1179,6 +1188,54 @@
 		lastGeneratedJobDescription = '';
 		isDateManuallyEdited = false;
 		isSubjectManuallyEdited = false;
+	}
+
+	// --- Quick rewrites ---
+	let rewriting: string | null = null; // The action, or the number of the paragraph
+	let rewriteError = '';
+
+	// Greeting, sign-off and name are short and stay as they are
+	const isRewritable = (paragraph: string) => paragraph.trim().length >= 60;
+
+	async function handleRewrite(action: RewriteAction, paragraphIndex?: number) {
+		const index = currentVersionIndex;
+		const text = coverLetter;
+		rewriting = action === 'paragraph' ? `${paragraphIndex}` : action;
+		rewriteError = '';
+		try {
+			const result = await rewriteLetter({
+				text,
+				action,
+				paragraph_index: paragraphIndex,
+				language,
+				company: editableCompany || jobData?.company || ''
+			});
+			// Ignore the answer when the text has changed in the meantime
+			if (allCoverLetters[index]?.text !== text) return;
+			allCoverLetters[index] = applyRewrite(
+				allCoverLetters[index],
+				result.text,
+				result.unverified_facts
+			);
+			updateNameInCoverLetter();
+		} catch (e) {
+			rewriteError = $_('main.rewrite_failed', {
+				default: 'The text could not be rewritten. Your letter is unchanged.'
+			});
+		} finally {
+			rewriting = null;
+		}
+	}
+
+	$: rewriteActions = [
+		['shorter', $_('main.shorter', { default: 'Shorter' })],
+		['more_formal', $_('main.more_formal', { default: 'More formal' })]
+	] as [RewriteAction, string][];
+
+	function handleUndoRewrite() {
+		allCoverLetters[currentVersionIndex] = undoRewrite(allCoverLetters[currentVersionIndex]);
+		rewriteError = '';
+		updateNameInCoverLetter();
 	}
 
 	function startEditing() {
@@ -2742,6 +2799,37 @@
 						</div>
 					{/if}
 
+					{#if !isEditing}
+						<div class="mb-6 flex flex-wrap items-center gap-3 text-sm">
+							{#each rewriteActions as [action, label]}
+								<button
+									on:click={() => handleRewrite(action)}
+									disabled={rewriting !== null}
+									class="px-4 py-2 rounded-full border border-[#E2E8F0] bg-white font-semibold text-[#334155] hover:border-[#0369A1] hover:text-[#0369A1] disabled:opacity-50 transition-colors"
+								>
+									{label}
+								</button>
+							{/each}
+							{#if allCoverLetters[currentVersionIndex]?.history?.length}
+								<button
+									on:click={handleUndoRewrite}
+									disabled={rewriting !== null}
+									class="px-2 py-2 font-semibold text-[#0369A1] hover:underline disabled:opacity-50"
+								>
+									{$_('main.undo', { default: 'Undo' })}
+								</button>
+							{/if}
+							{#if rewriting !== null}
+								<span role="status" class="text-[#64748B]">
+									{$_('main.rewriting', { default: 'Rewriting...' })}
+								</span>
+							{/if}
+						</div>
+						{#if rewriteError}
+							<p role="alert" class="mb-6 text-sm text-red-700">{rewriteError}</p>
+						{/if}
+					{/if}
+
 					<!-- Content Area -->
 					<div
 						class="prose max-w-none {selectedFormat === 'german'
@@ -2770,6 +2858,7 @@
 							<div class="relative group min-h-[400px]">
 								<button
 									on:click={startEditing}
+									disabled={rewriting !== null}
 									class="absolute -top-6 -right-6 p-2.5 bg-white rounded-full shadow-lg border border-[#E2E8F0] text-[#64748B] hover:text-[#0369A1] opacity-0 group-hover:opacity-100 transition-all duration-200"
 									title={$_('main.edit_letter', {
 										default: $_('main.edit_letter', { default: 'Edit Letter Content' })
@@ -2790,12 +2879,26 @@
 										/>
 									</svg>
 								</button>
-								{#each coverLetter.split('\n\n') as paragraph}
-									<p
-										class="text-[#0F172A] text-lg leading-relaxed mb-6 whitespace-pre-line last:mb-0"
-									>
-										{paragraph}
-									</p>
+								{#each coverLetter.split('\n\n') as paragraph, index}
+									<div class="group/paragraph relative mb-6 last:mb-0">
+										<p
+											class="text-[#0F172A] text-lg leading-relaxed whitespace-pre-line {rewriting ===
+											`${index}`
+												? 'opacity-40'
+												: ''}"
+										>
+											{paragraph}
+										</p>
+										{#if isRewritable(paragraph)}
+											<button
+												on:click={() => handleRewrite('paragraph', index)}
+												disabled={rewriting !== null}
+												class="text-xs font-semibold text-[#0369A1] opacity-60 hover:underline hover:opacity-100 focus:opacity-100 group-hover/paragraph:opacity-100 disabled:opacity-30 transition-opacity"
+											>
+												{$_('main.rewrite_paragraph', { default: 'Rewrite this paragraph' })}
+											</button>
+										{/if}
+									</div>
 								{/each}
 							</div>
 						{/if}

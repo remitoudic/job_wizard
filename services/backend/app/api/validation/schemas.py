@@ -1,5 +1,5 @@
-from pydantic import BaseModel
-from typing import Optional, List, Dict, Any
+from pydantic import BaseModel, Field
+from typing import Optional, List, Dict, Any, Literal
 
 
 class JobURLRequest(BaseModel):
@@ -24,6 +24,14 @@ class CoverLetterRequest(BaseModel):
     context_text: Optional[str] = None
     custom_instructions: Optional[str] = None
     language: Optional[str] = "english"  # "english" | "german"
+
+
+class RewriteRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=20_000)
+    action: Literal["shorter", "more_formal", "paragraph"]
+    paragraph_index: Optional[int] = None
+    language: str = "english"
+    company: str = Field(default="", max_length=300)
 
 
 class CoverLetterResponse(BaseModel):
