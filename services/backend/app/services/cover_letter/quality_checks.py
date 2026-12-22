@@ -33,12 +33,20 @@ _LEGAL_FORM = re.compile(
 )
 
 
+# A letter with only these problems is still usable when nothing better is ready.
+MINOR_ISSUES = {"banned_phrase", "too_short", "too_long"}
+
+
 @dataclass(frozen=True)
 class QualityIssue:
     """One failed check. `detail` never contains text from the letter."""
 
     code: str
     detail: str
+
+    @property
+    def is_minor(self) -> bool:
+        return self.code in MINOR_ISSUES
 
 
 def detect_language(text: str) -> Optional[str]:

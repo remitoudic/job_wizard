@@ -24,6 +24,7 @@
 		"extracting": "Analyse du contexte de votre profil...",
 		"extracted": "Analyse du profil terminée.",
 		"generating": "Démarrage de la génération avec l'IA...",
+		"comparing": "Première lettre prête. Comparaison avec les autres...",
 		"partial": "Lettre principale prête. Traitement des alternatives...",
 		"alternative_ready": "Brouillon alternatif terminé.",
 		"completed": "Génération terminée !",

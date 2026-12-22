@@ -334,73 +334,6 @@
 	}> = [];
 	let currentVersionIndex = 0;
 	let isLoadingAlternatives = false;
-	let hasAutoSelectedNvidia = false;
-	let hasAutoSelectedMistral = false;
-	let hasAutoSelectedQwen = false;
-	let hasAutoSelectedCrewAI = false;
-
-	// Reactive: Auto-select CrewAI/Nvidia/Qwen if it's in the list
-	$: {
-		if (allCoverLetters.length > 0) {
-			console.log(
-				'[AutoSelect] Current sources:',
-				allCoverLetters.map((l) => l.source)
-			);
-
-			// 1. Highest Priority: CrewAI Agency (always switch to it when it is ready/created)
-			const crewAiIdx = allCoverLetters.findIndex(
-				(l) =>
-					l.source.toLowerCase().includes('crewai') &&
-					l.status !== 'failed' &&
-					Boolean(l.text) &&
-					!l.text.startsWith('Generation failed')
-			);
-
-			if (crewAiIdx !== -1 && !hasAutoSelectedCrewAI) {
-				console.log(`[AutoSelect] Found CrewAI Agency at index ${crewAiIdx}. Switching...`);
-				switchVersion(crewAiIdx);
-				hasAutoSelectedCrewAI = true;
-				hasAutoSelectedMistral = true;
-				hasAutoSelectedQwen = true;
-				hasAutoSelectedNvidia = true;
-			}
-			// 2. Medium Priority: Mistral or Qwen (always switch to it even if we already selected a generic Nvidia)
-			else if (!hasAutoSelectedCrewAI) {
-				const bestModelIdx = allCoverLetters.findIndex(
-					(l) =>
-						(l.source.toLowerCase().includes('mistral') ||
-							l.source.toLowerCase().includes('qwen')) &&
-						l.status !== 'failed' &&
-						Boolean(l.text) &&
-						!l.text.startsWith('Generation failed')
-				);
-
-				if (bestModelIdx !== -1 && !hasAutoSelectedMistral && !hasAutoSelectedQwen) {
-					console.log(`[AutoSelect] Found Priority Model at index ${bestModelIdx}. Switching...`);
-					switchVersion(bestModelIdx);
-					hasAutoSelectedMistral = true;
-					hasAutoSelectedQwen = true;
-					hasAutoSelectedNvidia = true;
-				}
-				// 3. Lowest Priority: Generic Nvidia
-				else if (!hasAutoSelectedNvidia) {
-					const nvidiaIdx = allCoverLetters.findIndex(
-						(l) =>
-							l.source.toLowerCase().includes('nvidia') &&
-							l.status !== 'failed' &&
-							Boolean(l.text) &&
-							!l.text.startsWith('Generation failed')
-					);
-
-					if (nvidiaIdx !== -1) {
-						console.log(`[AutoSelect] Found Nvidia at index ${nvidiaIdx}. Switching...`);
-						switchVersion(nvidiaIdx);
-						hasAutoSelectedNvidia = true;
-					}
-				}
-			}
-		}
-	}
 
 	// Function to replace [Your Name] placeholder with actual name
 	function updateNameInCoverLetter() {
@@ -544,10 +477,6 @@
 		generationProgress = [];
 		allCoverLetters = [];
 		currentVersionIndex = 0;
-		hasAutoSelectedNvidia = false;
-		hasAutoSelectedMistral = false;
-		hasAutoSelectedQwen = false;
-		hasAutoSelectedCrewAI = false;
 
 		try {
 			const { job_id } = await generateCoverLetter({
@@ -581,7 +510,7 @@
 				generationProgress = [
 					...generationProgress,
 					{
-						status: data.status,
+						status: data.step || data.status,
 						message: msg,
 						timestamp: Date.now()
 					}
@@ -607,28 +536,25 @@
 					}
 				}
 
-				// Handle Step: Partial (Primary Ready)
-				if (data.status === 'partial') {
-					isLoadingAlternatives = true;
+				// Primary letter: the backend already picked the best one. Add it before
+				// any alternatives, so it always comes first and is never replaced.
+				if (
+					data.text &&
+					(data.status === 'partial' ||
+						(data.status === 'completed' && allCoverLetters.length === 0))
+				) {
 					const primaryVersion = {
 						text: data.text,
 						rawText: data.text,
 						source: data.source
 					};
-
-					if (allCoverLetters.length === 0) {
-						allCoverLetters = [primaryVersion];
-					} else {
-						allCoverLetters[0] = primaryVersion;
-						allCoverLetters = [...allCoverLetters];
-					}
+					allCoverLetters = [primaryVersion, ...allCoverLetters.slice(1)];
 
 					// Only update the active text if we are still on the primary version
 					if (currentVersionIndex === 0) {
 						coverLetter = data.text;
 						originalCoverLetter = data.text;
 						source = data.source;
-						alternativeId = data.alternative_id;
 
 						if (firstName || surname) {
 							updateNameInCoverLetter();
@@ -642,6 +568,9 @@
 
 					if (data.alternative_id) {
 						alternativeId = data.alternative_id;
+					}
+					if (data.status === 'partial') {
+						isLoadingAlternatives = true;
 						setTimeout(() => loadAlternatives(), 2000);
 					}
 				}
@@ -717,28 +646,7 @@
 
 				// Handle Step: Completed
 				if (data.status === 'completed') {
-					// If no primary version existed yet (instant completion without 'partial'), set index 0
-					if (allCoverLetters.length === 0 && data.text) {
-						allCoverLetters = [
-							{
-								text: data.text,
-								rawText: data.text,
-								source: data.source
-							}
-						];
-						coverLetter = data.text;
-						originalCoverLetter = data.text;
-						source = data.source;
-						if (data.alternative_id) alternativeId = data.alternative_id;
-
-						if ($step !== 3) {
-							step.set(3);
-						}
-					} else if (
-						data.text &&
-						data.source &&
-						!allCoverLetters.some((l) => l.source === data.source)
-					) {
+					if (data.text && data.source && !allCoverLetters.some((l) => l.source === data.source)) {
 						// 'completed' was emitted when the final background alternative finished
 						if (!data.text.startsWith('Generation failed')) {
 							allCoverLetters = [
@@ -864,49 +772,6 @@
 				// If we have a name set, re-run update for current index to ensure it's processed
 				if (firstName || surname) {
 					updateNameInCoverLetter();
-				}
-
-				// Check for CrewAI Agency auto-selection during alternative polling
-				if (!hasAutoSelectedCrewAI) {
-					const crewAiIndex = allCoverLetters.findIndex(
-						(l) =>
-							l.source.toLowerCase().includes('crewai') &&
-							l.status !== 'failed' &&
-							Boolean(l.text) &&
-							!l.text.startsWith('Generation failed')
-					);
-					if (crewAiIndex !== -1) {
-						console.log(
-							`Auto-selected CrewAI Agency from polled alternatives at index ${crewAiIndex}`
-						);
-						switchVersion(crewAiIndex);
-						hasAutoSelectedCrewAI = true;
-						hasAutoSelectedNvidia = true;
-						hasAutoSelectedMistral = true;
-						hasAutoSelectedQwen = true;
-					}
-				}
-
-				// Check for Nvidia auto-selection during alternative polling
-				if (!hasAutoSelectedNvidia && !hasAutoSelectedCrewAI) {
-					const nvidiaIndex = allCoverLetters.findIndex(
-						(l) =>
-							(l.source.toLowerCase().includes('nvidia') ||
-								l.source.toLowerCase().includes('mistral') ||
-								l.source.toLowerCase().includes('qwen')) &&
-							l.status !== 'failed' &&
-							Boolean(l.text) &&
-							!l.text.startsWith('Generation failed')
-					);
-					if (nvidiaIndex !== -1) {
-						console.log(
-							`Auto-selected priority model from polled alternatives at index ${nvidiaIndex}`
-						);
-						switchVersion(nvidiaIndex);
-						hasAutoSelectedNvidia = true;
-						hasAutoSelectedMistral = true;
-						hasAutoSelectedQwen = true;
-					}
 				}
 
 				if (!isComplete) {
@@ -1145,8 +1010,6 @@
 		coverLetter = '';
 		pdfUrl = '';
 		downloaded = false;
-		hasAutoSelectedNvidia = false;
-		hasAutoSelectedCrewAI = false;
 		isParsing = false;
 		isGenerating = false;
 		isPdfGenerating = false;
@@ -2846,7 +2709,7 @@
 						>
 						<div class="flex flex-wrap items-center gap-2">
 							<span class="text-base font-bold text-[#0F172A]">{source || 'AI Engine'}</span>
-							{#if source && source.toLowerCase().includes('crew')}
+							{#if currentVersionIndex === 0 && allCoverLetters.length > 1}
 								<span
 									class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100"
 								>
