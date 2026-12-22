@@ -2,13 +2,26 @@
 CV Parser Service — Uses LlamaParse to extract structured data from PDF CVs.
 """
 
+import json
 import logging
 from typing import Optional
-from pydantic import BaseModel
+
 from llama_parse import LlamaParse
+from pydantic import BaseModel, ValidationError
+from pydantic_ai import Agent
+
+try:
+    from pydantic_ai.models.openai import OpenAIChatModel
+except ImportError:  # pragma: no cover - pydantic-ai < 1.x fallback
+    from pydantic_ai.models.openai import OpenAIModel as OpenAIChatModel
+
 from app.core.config import settings
 from app.core.logging.prompt_audit import prompt_audit_logger
-from pydantic import ValidationError
+from app.services.platform.agents import create_custom_openai_provider
+from app.services.platform.llm_provider_service import (
+    classify_provider_error,
+    llm_provider_service,
+)
 
 logger = logging.getLogger("app.services.cv_refresh.cv_parsers.cv_parser_service")
 
@@ -176,69 +189,103 @@ class CVParserService:
             return CVData(summary=cv_markdown[:500])
 
     async def _structure_with_llm(self, cv_markdown: str) -> CVData:
-        """Use Groq LLM to convert markdown → CVData."""
-        import json
-
+        """
+        Convert CV markdown into structured CVData using LLMProviderService failover
+        across configured cloud providers, with local Ollama as the final LLM fallback.
+        """
         prompt = STRUCTURING_PROMPT.format(cv_markdown=cv_markdown[:8000])
-        raw = ""
+        candidates = list(llm_provider_service.get_available_providers()) + [
+            llm_provider_service.get_ollama_config()
+        ]
 
-        try:
-            from pydantic_ai import Agent
-            from pydantic_ai.models.openai import OpenAIModel
-            from app.services.platform.agents import create_custom_openai_provider
+        for provider_cfg in candidates:
+            provider_name = provider_cfg["name"]
+            model_name = provider_cfg.get("model_1", "")
+            if not model_name:
+                continue
 
-            provider = create_custom_openai_provider(
-                base_url="https://api.groq.com/openai/v1",
-                api_key=settings.GROQ_API_KEY,
+            max_output = provider_cfg.get("max_output_tokens")
+            max_tokens = (
+                min(4000, max_output)
+                if isinstance(max_output, int) and not isinstance(max_output, bool)
+                else 4000
             )
-            model = OpenAIModel(
-                model_name=settings.GROQ_MODEL_1,
-                provider=provider,
-            )
-            agent = Agent(
-                model,
-                system_prompt=(
-                    "You are an expert CV data extractor. "
-                    "Return ONLY valid JSON matching the requested schema. "
-                    "Extract every single work experience and education entry. "
-                    "No markdown fences, no extra text, no explanation."
-                ),
-                model_settings={"temperature": 0.1, "max_tokens": 4000},
-            )
-            result = await agent.run(prompt)
-            raw = result.output if hasattr(result, "output") else str(result.data)
+            raw = ""
 
-            logger.info(f"Groq raw output length: {len(raw)} chars")
-            logger.debug(f"Groq raw output (first 500): {raw[:500]}")
+            try:
+                provider = create_custom_openai_provider(
+                    base_url=provider_cfg["base_url"],
+                    api_key=provider_cfg.get("api_key"),
+                    strip_auth_header=bool(
+                        provider_cfg.get("strip_auth_header", False)
+                    ),
+                )
+                model = OpenAIChatModel(
+                    model_name=model_name,
+                    provider=provider,
+                )
+                agent = Agent(
+                    model,
+                    system_prompt=(
+                        "You are an expert CV data extractor. "
+                        "Return ONLY valid JSON matching the requested schema. "
+                        "Extract every single work experience and education entry. "
+                        "No markdown fences, no extra text, no explanation."
+                    ),
+                    model_settings={"temperature": 0.1, "max_tokens": max_tokens},
+                )
+                result = await agent.run(prompt)
+                raw = result.output if hasattr(result, "output") else str(result.data)
+                if not raw or not str(raw).strip():
+                    raise ValueError(
+                        f"Provider {provider_name} ({model_name}) returned empty output"
+                    )
 
-            # Robust JSON extraction
-            cleaned = self._extract_json(raw)
-            data = json.loads(cleaned)
-            return CVData(**data)
+                logger.info(
+                    f"CV structuring ({provider_name}/{model_name}) raw output length: {len(raw)} chars"
+                )
+                logger.debug(f"CV structuring raw output (first 500): {raw[:500]}")
 
-        except json.JSONDecodeError as e:
-            logger.error(f"Failed to parse LLM JSON output: {e}\nRaw: {raw[:500]}")
-            prompt_audit_logger.log_failure(
-                context="CV Parsing (JSON Decode)",
-                raw_output=raw,
-                error=str(e),
-                model_name=settings.GROQ_MODEL_1,
-            )
-            return CVData(summary=cv_markdown[:500])
-        except ValidationError as e:
-            logger.error(
-                f"Failed to validate LLM output against CVData: {e}\nRaw: {raw[:500]}"
-            )
-            prompt_audit_logger.log_failure(
-                context="CV Parsing (Pydantic Validation)",
-                raw_output=raw,
-                error=str(e),
-                model_name=settings.GROQ_MODEL_1,
-            )
-            return CVData(summary=cv_markdown[:500])
-        except Exception as e:
-            logger.error(f"LLM structuring failed: {e}")
-            return CVData(summary=cv_markdown[:500])
+                cleaned = self._extract_json(raw)
+                data = json.loads(cleaned)
+                return CVData(**data)
+
+            except json.JSONDecodeError as e:
+                logger.error(
+                    f"Failed to parse LLM JSON output from {provider_name}/{model_name}: {e}\nRaw: {raw[:500]}"
+                )
+                prompt_audit_logger.log_failure(
+                    context="CV Parsing (JSON Decode)",
+                    raw_output=raw,
+                    error=str(e),
+                    model_name=model_name,
+                )
+            except ValidationError as e:
+                logger.error(
+                    f"Failed to validate LLM output from {provider_name}/{model_name} against CVData: {e}\nRaw: {raw[:500]}"
+                )
+                prompt_audit_logger.log_failure(
+                    context="CV Parsing (Pydantic Validation)",
+                    raw_output=raw,
+                    error=str(e),
+                    model_name=model_name,
+                )
+            except Exception as e:
+                error_kind = classify_provider_error(e)
+                logger.warning(
+                    f"CV structuring failed on {provider_name}/{model_name} ({error_kind}): {e}"
+                )
+                if provider_name != "ollama" and error_kind in (
+                    "rate_limit",
+                    "server_error",
+                    "auth_error",
+                ):
+                    llm_provider_service.report_rate_limit(provider_name)
+
+        logger.error(
+            "All LLM providers failed for CV structuring; returning raw summary fallback"
+        )
+        return CVData(summary=cv_markdown[:500])
 
     @staticmethod
     def _extract_json(raw: str) -> str:

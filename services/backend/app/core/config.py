@@ -1,7 +1,9 @@
 import os
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
 from pathlib import Path
+from typing import Optional
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -21,18 +23,21 @@ class Settings(BaseSettings):
     )
 
     # Models Source of Truth
-    # Models Source of Truth
     OPENROUTER_MODEL: str = os.getenv(
         "OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free"
     )
     OPENROUTER_MODEL_2: str = os.getenv(
         "OPENROUTER_MODEL_2", "nvidia/nemotron-3.5-lightning:free"
     )
+    OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
+    OPENROUTER_MAX_TOKENS: Optional[int] = None
 
     # Groq Settings
     GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "")
     GROQ_MODEL_1: str = os.getenv("GROQ_MODEL_1", "openai/gpt-oss-120b")
     GROQ_MODEL_2: str = os.getenv("GROQ_MODEL_2", "qwen/qwen3.8-27b")
+    GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
+    GROQ_MAX_TOKENS: Optional[int] = None
 
     # NVIDIA NIM Settings
     NVIDIA_API_KEY: str = os.getenv("NVIDIA_API_KEY", "")
@@ -42,6 +47,43 @@ class Settings(BaseSettings):
         "NVIDIA_MODEL_3", "nvidia/nemotron-3.5-lightning-30b-a3b"
     )
     NVIDIA_MODEL_4: str = os.getenv("NVIDIA_MODEL_4", "openai/gpt-oss-20b")
+
+    # Tier-3 Failover Providers: Production / EU GDPR-safe zero-retention options
+    AXFORGE_API_KEY: str = ""
+    AXFORGE_BASE_URL: str = "https://api.axforge.ai/v1"
+    AXFORGE_MODEL_1: str = "qwen3.8-27b"
+    AXFORGE_MODEL_2: str = "qwen3.8-flash-next"
+    AXFORGE_MAX_TOKENS: int = 2000
+
+    CLOD_API_KEY: str = ""
+    CLOD_BASE_URL: str = "https://api.clod.io/v1"
+    CLOD_MODEL_1: str = "clod/gemma-4-31b-it"
+    CLOD_MODEL_2: str = "clod/qwen3p5-9b"
+    CLOD_MAX_TOKENS: int = 1500
+    CLOD_MAX_OUTPUT_TOKENS: int = 2000
+
+    # Tier-3 Failover Providers: Dev / personal / beta opt-in options
+    OVH_ENABLED: bool = False
+    OVH_API_KEY: str = ""
+    OVH_BASE_URL: str = "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1"
+    OVH_MODEL_1: str = "Meta-Llama-3_3-70B-Instruct"
+    OVH_MODEL_2: str = "Qwen3.8-27B"
+    OVH_MAX_TOKENS: int = 1800
+
+    KILO_ENABLED: bool = False
+    KILO_API_KEY: str = "anonymous"
+    KILO_BASE_URL: str = "https://api.kilo.ai/api/gateway"
+    KILO_MODEL_1: str = "kilo-auto/free"
+    KILO_MODEL_2: str = ""
+    KILO_MAX_TOKENS: int = 2000
+
+    # Failover Chain, Token Budgets, and Privacy Gating
+    LLM_FAILOVER_ORDER: str = "groq,openrouter,axforge,clod,ovh,kilo"
+    EXTRA_FAILOVER_PROVIDERS: str = ""
+    LLM_DEFAULT_MAX_TOKENS: int = 1200
+    LLM_REASONING_MAX_TOKENS: int = 2000
+    ALLOW_PROMPT_LOGGING_PROVIDERS: bool = False
+    ALLOW_KEYLESS_PROVIDERS_IN_PRODUCTION: bool = False
 
     # LlamaCloud Settings (CV Parsing)
     LLAMA_CLOUD_API_KEY: str = ""

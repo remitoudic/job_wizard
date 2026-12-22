@@ -1,16 +1,20 @@
 import asyncio
-import time
 import logging
+import time
 import uuid
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
 
-from app.services.platform.agents import create_writing_agent, create_extraction_agent
-from app.core.config import settings
-from app.core.pubsub import pubsub_manager
 import logfire
 from pydantic import ValidationError
+
+from app.core.config import settings
 from app.core.logging.prompt_audit import prompt_audit_logger
-from app.services.platform.llm_provider_service import llm_provider_service
+from app.core.pubsub import pubsub_manager
+from app.services.platform.agents import create_extraction_agent, create_writing_agent
+from app.services.platform.llm_provider_service import (
+    classify_provider_error,
+    llm_provider_service,
+)
 
 
 class LLMService:
@@ -68,12 +72,6 @@ class LLMService:
 
         # 1. Strip Header Junk (Addresses, Dates, Names at the top)
         # Strategy: Skip lines until we find a likely Salutation or the Body start
-        # Heuristics for lines to skip:
-        # - Short lines with digits (dates, phone numbers)
-        # - Lines with email patterns
-        # - Lines that look like names (short, capitalized)
-        # - "Subject:" lines
-
         start_index = 0
         # salutations (handle trailing colon or comma)
         salutation_regex = r"^(Dear|Hi|Hello|Sehr|Hallo|Guten|Madame|Monsieur|Bonjour|Estimado|Estimada|Hola|A quien corresponda)\b"
@@ -94,7 +92,6 @@ class LLMService:
                 break
 
             # Otherwise, assume it's header junk and skip
-            # (aggressive, but tailored for the prompt 'OUTPUT BODY ONLY')
             if i == 14:
                 start_index = 0
 
@@ -106,7 +103,7 @@ class LLMService:
         joined_text = "\n".join(lines).strip()
 
         # Regex to find signature block and removing it
-        # Includes English and German variants
+        # Includes English, German, French, and Spanish variants
         sig_pattern = re.compile(
             r"(Sincerely|Best regards|Yours truly|Respectfully|Kind regards|Mit freundlichen Grüßen|Beste Grüße|Herzliche Grüße|Viele Grüße|Cordialement|Bien à vous|Sincères salutations|Je vous prie d'agréer|Atentamente|Cordialmente|Un cordial saludo|Suyo sinceramente)[\s,]*[\s\S]*$",
             re.IGNORECASE,
@@ -151,7 +148,7 @@ class LLMService:
                 logfire.error("Extraction validation failed", error=str(e))
                 prompt_audit_logger.log_failure(
                     context="Contact Extraction (Validation)",
-                    raw_output="N/A (Managed by Pydantic AI)",  # Hard to get raw string from managed agent without refactor
+                    raw_output="N/A (Managed by Pydantic AI)",
                     error=str(e),
                     model_name=self.ollama_model_name,
                 )
@@ -180,7 +177,7 @@ class LLMService:
         language: str = "english",
     ) -> tuple[str, str, str]:
         """
-        Generate cover letter with race mode (Local vs Remote)
+        Generate cover letter with race mode (Local vs Remote) and multi-tier failover.
         """
         logfire.info("Generate Cover Letter start", job_id=job_id)
         logger = logging.getLogger("app.services.cover_letter.llm_service")
@@ -257,9 +254,15 @@ CUSTOM USER GUIDANCE:
             local_context = context_text[:500]
             local_prompt += f"\nCandidate background:\n{local_context}"
 
-        # Retry loop for failover
-        max_retries = 1
+        # Dynamic retry budget across configured failover tiers
+        chain = (
+            self.provider_service.get_failover_chain()
+            if hasattr(self.provider_service, "get_failover_chain")
+            else []
+        )
+        max_retries = max(1, len(chain) - 1) if isinstance(chain, list) and chain else 1
         attempt = 0
+        attempted_providers: set[str] = set()
 
         while attempt <= max_retries:
             attempt += 1
@@ -267,14 +270,20 @@ CUSTOM USER GUIDANCE:
             # Get active provider configuration
             remote_config = self.provider_service.get_provider_config()
             self.current_provider_name = remote_config["name"]
+            attempted_providers.add(self.current_provider_name)
+            is_failover_only = bool(remote_config.get("failover_only", False))
+            has_remote_auth = bool(
+                remote_config.get("api_key") or remote_config.get("strip_auth_header")
+            )
 
             logfire.info(
                 "Starting generation race",
                 model_local=self.ollama_model_name,
                 active_provider=self.current_provider_name,
-                model_remote_1=remote_config["model_1"],
-                model_remote_2=remote_config["model_2"],
+                model_remote_1=remote_config.get("model_1"),
+                model_remote_2=remote_config.get("model_2"),
                 attempt=attempt,
+                failover_only=is_failover_only,
             )
 
             # Only log attempt if it's a retry
@@ -311,7 +320,12 @@ CUSTOM USER GUIDANCE:
                     agent_span.set_attribute("total_tokens", usage.total_tokens)
 
                     # Post-process: Aggressive cleaning using heuristic cleaner
-                    clean_text = LLMService.clean_model_output(res.output)
+                    raw_output = res.output or ""
+                    clean_text = LLMService.clean_model_output(raw_output)
+                    if not clean_text or not clean_text.strip():
+                        raise ValueError(
+                            f"Model {name} returned empty cover letter content"
+                        )
 
                     # Append standard signature
                     final_text = f"{clean_text}{STANDARD_SIGNATURE}"
@@ -337,29 +351,17 @@ CUSTOM USER GUIDANCE:
 
                     return {"output": final_text, "source": name, "usage": usage_dict}
 
-            # Task 1: Logic to prefer Local but Failover if Busy
-
-            # Application-level throttling for Local Ollama
-            # We allow 2 concurrent requests to match OLLAMA_NUM_PARALLEL in docker-compose
+            # Application-level throttling for Local Ollama (matches OLLAMA_NUM_PARALLEL)
             if not hasattr(self, "ollama_semaphore"):
                 self.ollama_semaphore = asyncio.Semaphore(2)
 
-            # Check if local is busy
             if self.ollama_semaphore.locked():
-                # Local is busy (2 slots taken).
-                # User requested IMMEDIATE failover to cloud.
                 logfire.warn(
                     "Local model busy (2/2 active). Failover to cloud immediately."
                 )
                 logger.warning("Local model busy. Skipping local generation task.")
 
-                # We simply don't start the local task.
-                # The code below will ensure at least one remote task is started.
-                # If no remote is configured, we must raise an error here or let the empty task list raise it.
-
-                # Check if we have remote config
-                remote_config = self.provider_service.get_provider_config()
-                if not remote_config or not remote_config.get("api_key"):
+                if not has_remote_auth:
                     raise Exception(
                         "System is currently busy (Local capacity full) and no Cloud provider is configured for failover."
                     )
@@ -382,174 +384,144 @@ CUSTOM USER GUIDANCE:
                 tasks.append(local_task)
 
             # Create Remote Agents dynamically
-            try:
-                # Remote Agent 1
-                remote_writer = create_writing_agent(
-                    model_name=remote_config["model_1"],
-                    is_remote=True,
-                    provider_config=remote_config,
-                )
-                remote_task = asyncio.create_task(
-                    run_agent(
-                        remote_writer,
-                        prompt,
-                        f"{self.current_provider_name.title()} ({remote_config['model_1']})",
-                    ),
-                    name=f"{self.current_provider_name.title()} ({remote_config['model_1']})",
-                )
-                task_start_times[id(remote_task)] = time.perf_counter()
-                tasks.append(remote_task)
-
-                # Remote Agent 2
-                remote_writer_2 = create_writing_agent(
-                    model_name=remote_config["model_2"],
-                    is_remote=True,
-                    provider_config=remote_config,
-                )
-                remote_task_2 = asyncio.create_task(
-                    run_agent(
-                        remote_writer_2,
-                        prompt,
-                        f"{self.current_provider_name.title()} ({remote_config['model_2']})",
-                    ),
-                    name=f"{self.current_provider_name.title()} ({remote_config['model_2']})",
-                )
-                task_start_times[id(remote_task_2)] = time.perf_counter()
-                tasks.append(remote_task_2)
-
-            except Exception as e:
-                logger.error(f"Failed to create remote agents: {e}")
-
-            # CrewAI Agency participant
-            try:
-
-                async def run_crewai_wrapper():
-                    from app.services.cover_letter.crewai_workflow import (
-                        run_crewai_generation,
-                    )
-                    import asyncio
-
-                    with logfire.span("Agent Generation: CrewAI"):
-                        text = await asyncio.to_thread(
-                            run_crewai_generation,
-                            job_description,
-                            job_title,
-                            company,
-                            requirements,
-                            user_name,
-                            user_skills,
-                            context_text,
-                            language,
-                            custom_instructions,
-                        )
-                        clean_text = LLMService.clean_model_output(text)
-                        final_text = f"{clean_text}{STANDARD_SIGNATURE}"
-                        display_name = user_name if user_name else "[Your Name]"
-                        final_text = (
-                            final_text.replace("[Your Name]", display_name)
-                            .replace("[Ihr Name]", display_name)
-                            .replace("[Votre Nom]", display_name)
-                            .replace("[Su nombre]", display_name)
-                        )
-                        return {
-                            "output": final_text,
-                            "source": "CrewAI Agency",
-                            "usage": None,
-                        }
-
-                crewai_task = asyncio.create_task(
-                    run_crewai_wrapper(), name="CrewAI Agency"
-                )
-                task_start_times[id(crewai_task)] = time.perf_counter()
-                tasks.append(crewai_task)
-                logger.info("CrewAI Agency participant added")
-            except Exception as e:
-                logger.error(f"Failed to create CrewAI agent: {e}")
-
-            # NVIDIA participant — always races if API key is configured
-            try:
-                nvidia_config = self.provider_service.get_nvidia_config()
-                if nvidia_config:
-                    nvidia_writer = create_writing_agent(
-                        model_name=nvidia_config["model_1"],
+            if has_remote_auth and remote_config.get("model_1"):
+                try:
+                    # Remote Agent 1
+                    remote_writer = create_writing_agent(
+                        model_name=remote_config["model_1"],
                         is_remote=True,
-                        provider_config=nvidia_config,
+                        provider_config=remote_config,
                     )
-                    nvidia_task = asyncio.create_task(
+                    remote_task = asyncio.create_task(
                         run_agent(
-                            nvidia_writer,
+                            remote_writer,
                             prompt,
-                            f"Nvidia ({nvidia_config['model_1']})",
+                            f"{self.current_provider_name.title()} ({remote_config['model_1']})",
                         ),
-                        name=f"Nvidia ({nvidia_config['model_1']})",
+                        name=f"{self.current_provider_name.title()} ({remote_config['model_1']})",
                     )
-                    task_start_times[id(nvidia_task)] = time.perf_counter()
-                    tasks.append(nvidia_task)
-                    logger.info(
-                        f"NVIDIA participant 1 added: {nvidia_config['model_1']}"
+                    task_start_times[id(remote_task)] = time.perf_counter()
+                    tasks.append(remote_task)
+
+                    # Failover-only providers run a single lean request to preserve free/keyless quotas.
+                    if remote_config.get("model_2") and not is_failover_only:
+                        remote_writer_2 = create_writing_agent(
+                            model_name=remote_config["model_2"],
+                            is_remote=True,
+                            provider_config=remote_config,
+                        )
+                        remote_task_2 = asyncio.create_task(
+                            run_agent(
+                                remote_writer_2,
+                                prompt,
+                                f"{self.current_provider_name.title()} ({remote_config['model_2']})",
+                            ),
+                            name=f"{self.current_provider_name.title()} ({remote_config['model_2']})",
+                        )
+                        task_start_times[id(remote_task_2)] = time.perf_counter()
+                        tasks.append(remote_task_2)
+
+                except Exception as e:
+                    logger.error(f"Failed to create remote agents: {e}")
+
+            # CrewAI Agency participant (initial race only)
+            if attempt == 1 and not is_failover_only:
+                try:
+
+                    async def run_crewai_wrapper():
+                        from app.services.cover_letter.crewai_workflow import (
+                            run_crewai_generation,
+                        )
+
+                        with logfire.span("Agent Generation: CrewAI"):
+                            text = await asyncio.to_thread(
+                                run_crewai_generation,
+                                job_description,
+                                job_title,
+                                company,
+                                requirements,
+                                user_name,
+                                user_skills,
+                                context_text,
+                                language,
+                                custom_instructions,
+                            )
+                            clean_text = LLMService.clean_model_output(text)
+                            final_text = f"{clean_text}{STANDARD_SIGNATURE}"
+                            display_name = user_name if user_name else "[Your Name]"
+                            final_text = (
+                                final_text.replace("[Your Name]", display_name)
+                                .replace("[Ihr Name]", display_name)
+                                .replace("[Votre Nom]", display_name)
+                                .replace("[Su nombre]", display_name)
+                            )
+                            return {
+                                "output": final_text,
+                                "source": "CrewAI Agency",
+                                "usage": None,
+                            }
+
+                    crewai_task = asyncio.create_task(
+                        run_crewai_wrapper(), name="CrewAI Agency"
                     )
+                    task_start_times[id(crewai_task)] = time.perf_counter()
+                    tasks.append(crewai_task)
+                    logger.info("CrewAI Agency participant added")
+                except Exception as e:
+                    logger.error(f"Failed to create CrewAI agent: {e}")
 
-                    if nvidia_config.get("model_2"):
-                        nvidia_writer_2 = create_writing_agent(
-                            model_name=nvidia_config["model_2"],
+            # NVIDIA participant — always races on initial race when API key is configured
+            if attempt == 1 and not is_failover_only:
+                try:
+                    nvidia_config = self.provider_service.get_nvidia_config()
+                    if nvidia_config:
+                        nvidia_writer = create_writing_agent(
+                            model_name=nvidia_config["model_1"],
                             is_remote=True,
                             provider_config=nvidia_config,
                         )
-                        nvidia_task_2 = asyncio.create_task(
+                        nvidia_task = asyncio.create_task(
                             run_agent(
-                                nvidia_writer_2,
+                                nvidia_writer,
                                 prompt,
-                                f"Nvidia ({nvidia_config['model_2']})",
+                                f"Nvidia ({nvidia_config['model_1']})",
                             ),
-                            name=f"Nvidia ({nvidia_config['model_2']})",
+                            name=f"Nvidia ({nvidia_config['model_1']})",
                         )
-                        task_start_times[id(nvidia_task_2)] = time.perf_counter()
-                        tasks.append(nvidia_task_2)
+                        task_start_times[id(nvidia_task)] = time.perf_counter()
+                        tasks.append(nvidia_task)
                         logger.info(
-                            f"NVIDIA participant 2 added: {nvidia_config['model_2']}"
+                            f"NVIDIA participant 1 added: {nvidia_config['model_1']}"
                         )
 
-                    if nvidia_config.get("model_3"):
-                        nvidia_writer_3 = create_writing_agent(
-                            model_name=nvidia_config["model_3"],
-                            is_remote=True,
-                            provider_config=nvidia_config,
-                        )
-                        nvidia_task_3 = asyncio.create_task(
-                            run_agent(
-                                nvidia_writer_3,
-                                prompt,
-                                f"Nvidia ({nvidia_config['model_3']})",
-                            ),
-                            name=f"Nvidia ({nvidia_config['model_3']})",
-                        )
-                        task_start_times[id(nvidia_task_3)] = time.perf_counter()
-                        tasks.append(nvidia_task_3)
-                        logger.info(
-                            f"NVIDIA participant 3 added: {nvidia_config['model_3']}"
-                        )
-
-                    if nvidia_config.get("model_4"):
-                        nvidia_writer_4 = create_writing_agent(
-                            model_name=nvidia_config["model_4"],
-                            is_remote=True,
-                            provider_config=nvidia_config,
-                        )
-                        nvidia_task_4 = asyncio.create_task(
-                            run_agent(
-                                nvidia_writer_4,
-                                prompt,
-                                f"Nvidia ({nvidia_config['model_4']})",
-                            ),
-                            name=f"Nvidia ({nvidia_config['model_4']})",
-                        )
-                        task_start_times[id(nvidia_task_4)] = time.perf_counter()
-                        tasks.append(nvidia_task_4)
-                        logger.info(
-                            f"NVIDIA participant 4 added: {nvidia_config['model_4']}"
-                        )
-            except Exception as e:
-                logger.error(f"Failed to create NVIDIA agent: {e}")
+                        for model_key, idx in (
+                            ("model_2", 2),
+                            ("model_3", 3),
+                            ("model_4", 4),
+                        ):
+                            if nvidia_config.get(model_key):
+                                nvidia_writer_n = create_writing_agent(
+                                    model_name=nvidia_config[model_key],
+                                    is_remote=True,
+                                    provider_config=nvidia_config,
+                                )
+                                nvidia_task_n = asyncio.create_task(
+                                    run_agent(
+                                        nvidia_writer_n,
+                                        prompt,
+                                        f"Nvidia ({nvidia_config[model_key]})",
+                                    ),
+                                    name=f"Nvidia ({nvidia_config[model_key]})",
+                                )
+                                task_start_times[id(nvidia_task_n)] = (
+                                    time.perf_counter()
+                                )
+                                tasks.append(nvidia_task_n)
+                                logger.info(
+                                    f"NVIDIA participant {idx} added: {nvidia_config[model_key]}"
+                                )
+                except Exception as e:
+                    logger.error(f"Failed to create NVIDIA agent: {e}")
 
             if not tasks:
                 raise Exception("No generation agents available")
@@ -559,13 +531,12 @@ CUSTOM USER GUIDANCE:
             winner_text = None
             winner_source = None
             failed_attempts = []
-            finished_alternatives = []  # To store successes that weren't the winner (if any)
+            finished_alternatives = []
 
-            # Race loop
             should_break_race = False
+            pending = set()
 
             while tasks:
-                # Wait for the next one to complete
                 elapsed = time.perf_counter() - race_start
                 remaining = 60.0 - elapsed
 
@@ -578,7 +549,6 @@ CUSTOM USER GUIDANCE:
                 )
 
                 if not done:
-                    # Timeout hit during wait
                     logger.warning("Generation race timed out during wait")
                     break
 
@@ -586,7 +556,6 @@ CUSTOM USER GUIDANCE:
                     try:
                         result = await task
                         if not winner_text:
-                            # We have our first winner!
                             winner_text = result["output"]
                             winner_source = result["source"]
                             winner_duration = (
@@ -605,7 +574,6 @@ CUSTOM USER GUIDANCE:
                                 f"Race won by {winner_source} in {winner_duration:.2f}s"
                             )
                         else:
-                            # Already have a winner, this is an alternative
                             finished_alternatives.append(
                                 {
                                     "text": result["output"],
@@ -625,44 +593,29 @@ CUSTOM USER GUIDANCE:
                             "Model failed", source=failed_source, error=str(e)
                         )
 
-                        # Classify the error to decide if provider failover is needed
-                        error_str = str(e).lower()
-                        is_rate_limit = "429" in error_str or "rate limit" in error_str
-                        is_server_error = (
-                            "502" in error_str
-                            or "503" in error_str
-                            or "server error" in error_str
-                        )
-                        is_model_error = (
-                            "404" in error_str
-                            or "not found" in error_str
-                            or "deprecated" in error_str
-                            or "invalid model" in error_str
-                            or "does not exist" in error_str
-                        )
-                        is_auth_error = (
-                            "401" in error_str
-                            or "unauthorized" in error_str
-                            or "403" in error_str
+                        error_kind = classify_provider_error(e)
+                        is_active_provider_task = failed_source.lower().startswith(
+                            self.current_provider_name.lower()
                         )
 
-                        # Only trigger provider failover for rate limits or server-wide outages.
-                        # Model-specific errors (deprecated, not found) should NOT poison the
-                        # entire provider — other models on the same provider may still work.
                         if failed_source.lower().startswith("nvidia"):
-                            if (is_auth_error or is_rate_limit) and hasattr(
+                            if error_kind in ("auth_error", "rate_limit") and hasattr(
                                 self.provider_service, "report_nvidia_failure"
                             ):
                                 self.provider_service.report_nvidia_failure()
-                        elif is_rate_limit or is_server_error or is_auth_error:
-                            if self.current_provider_name == "groq":
-                                logfire.warning(
-                                    f"Groq provider issue ({e}), failover to OpenRouter"
-                                )
-                                self.provider_service.report_rate_limit("groq")
-                            elif self.current_provider_name == "openrouter":
-                                self.provider_service.report_rate_limit("openrouter")
-                        elif is_model_error:
+                        elif (
+                            error_kind in ("rate_limit", "server_error", "auth_error")
+                            and is_active_provider_task
+                        ):
+                            logfire.warning(
+                                "Provider issue detected, triggering failover",
+                                provider=self.current_provider_name,
+                                error_kind=error_kind,
+                            )
+                            self.provider_service.report_rate_limit(
+                                self.current_provider_name
+                            )
+                        elif error_kind == "model_error":
                             logfire.warning(
                                 "Model-specific error (no provider failover)",
                                 source=failed_source,
@@ -675,11 +628,7 @@ CUSTOM USER GUIDANCE:
                     tasks = list(pending)
 
             # End of race loop for this attempt
-
             if winner_text:
-                # Success! Return result
-                # Handle Alternatives
-
                 alt_id = str(uuid.uuid4())
                 current_alts = []
                 for alt in finished_alternatives:
@@ -697,7 +646,6 @@ CUSTOM USER GUIDANCE:
                 self._save_alternative(alt_id, bool(pending), current_alts)
 
                 if pending:
-                    # Notify: Primary ready, processing alternatives
                     await pubsub_manager.notify(
                         {
                             "job_id": job_id,
@@ -719,7 +667,6 @@ CUSTOM USER GUIDANCE:
                     task.add_done_callback(self.background_tasks.discard)
 
                 else:
-                    # Notify: All completed immediately
                     await pubsub_manager.notify(
                         {
                             "job_id": job_id,
@@ -735,11 +682,11 @@ CUSTOM USER GUIDANCE:
 
                 return winner_text, winner_source, alt_id
 
-            # If no winner, checks for retry condition
-            # Check if provider has changed during the race (due to reporting rate limit)
+            # Check if provider has switched to an untried failover provider
             new_config = self.provider_service.get_provider_config()
             if (
                 new_config["name"] != self.current_provider_name
+                and new_config["name"] not in attempted_providers
                 and attempt <= max_retries
             ):
                 logger.warning(
@@ -747,13 +694,11 @@ CUSTOM USER GUIDANCE:
                 )
                 logfire.info("Retrying with new provider", attempts_made=attempt)
 
-                # Cancel pending tasks from this failed attempt to free resources and avoid hanging
                 for t in tasks:
                     t.cancel()
 
-                continue  # Retry loop
+                continue
 
-            # If we are here, we failed and strictly no retry condition met or max retries exceeded
             error_summary = "; ".join(
                 [f"{f['source']}: {f['error']}" for f in failed_attempts]
             )
@@ -805,7 +750,6 @@ CUSTOM USER GUIDANCE:
                 )
             except asyncio.TimeoutError:
                 task.cancel()
-                task_duration = time.perf_counter() - task_start_times.get(id(task), 0)
                 alt = {
                     "text": "Generation failed: Timeout (180s exceeded)",
                     "source": source_name,
@@ -813,7 +757,6 @@ CUSTOM USER GUIDANCE:
                 }
                 logger.warning(f"Alternative timed out: {source_name}")
             except Exception as e:
-                task_duration = time.perf_counter() - task_start_times.get(id(task), 0)
                 alt = {
                     "text": f"Generation failed: {str(e)}",
                     "source": source_name,
@@ -825,7 +768,6 @@ CUSTOM USER GUIDANCE:
                 completed_count += 1
                 is_last = completed_count == total_tasks
 
-                # Retrieve current state from DB/store
                 state = self.get_alternative(alt_id) or {
                     "status": "pending",
                     "alternatives": [],
@@ -836,7 +778,6 @@ CUSTOM USER GUIDANCE:
                 pending_status = not is_last
                 self._save_alternative(alt_id, pending_status, current_alternatives)
 
-                # Notify frontend
                 notification_payload = {
                     "job_id": job_id,
                     "text": alt["text"],
@@ -855,7 +796,6 @@ CUSTOM USER GUIDANCE:
                     logger.info(f"All alternatives processed for alt_id {alt_id}")
 
         try:
-            # Run all single alternatives concurrently in background
             await asyncio.gather(
                 *(run_single_alternative(t) for t in tasks), return_exceptions=True
             )
@@ -874,12 +814,13 @@ CUSTOM USER GUIDANCE:
         }
         self.alternatives_store[alt_id] = state
 
-        # Also write to JobStatus database table so other processes/containers can read it
         try:
+            from datetime import datetime
+
             from sqlmodel import Session
+
             from app.core.db import engine
             from database_pkg.models.job_status import JobStatus
-            from datetime import datetime
 
             with Session(engine) as session:
                 job_status = session.get(JobStatus, alt_id)
@@ -906,9 +847,9 @@ CUSTOM USER GUIDANCE:
         if local_res:
             return local_res
 
-        # Fallback to Database
         try:
             from sqlmodel import Session
+
             from app.core.db import engine
             from database_pkg.models.job_status import JobStatus
 
