@@ -73,13 +73,19 @@ def get_candidate_configs() -> list[dict]:
     """
     Returns an ordered list of candidate provider configs for CrewAI.
     Priority:
-    1. Groq primary (openai/gpt-oss-120b - fastest 3-agent sequential execution ~8s)
-    2. Groq secondary (qwen/qwen3.8-27b - fast, high TPM limits)
-    3. Active provider from service
-    4. OpenRouter primary (nvidia/nemotron-3-ultra-550b-a55b:free)
-    5. OpenRouter fallback (nvidia/nemotron-3.5-lightning:free)
+    1. DeepSeek (deepseek-flash), when it is configured and not rate-limited
+    2. Groq primary (openai/gpt-oss-120b - fastest 3-agent sequential execution ~8s)
+    3. Groq secondary (qwen/qwen3.8-27b - fast, high TPM limits)
+    4. Active provider from service
+    5. NVIDIA NIM
+    6. OpenRouter primary (nvidia/nemotron-3-ultra-550b-a55b:free)
+    7. OpenRouter fallback (nvidia/nemotron-3.5-lightning:free)
     """
-    candidates = []
+    candidates = [
+        config
+        for config in llm_provider_service.get_available_providers()
+        if config["name"] == "deepseek"
+    ]
 
     # 1. Groq primary & secondary (Fastest inference for 3-agent sequential CrewAI chain)
     if settings.GROQ_API_KEY:
@@ -198,6 +204,7 @@ def get_llm_for_agent(temperature: float, config: Optional[dict] = None) -> Chat
         openai_api_key=api_key,  # For backward compatibility with older LangChain/Pydantic validation
         base_url=config.get("base_url"),
         temperature=temperature,
+        extra_body=config.get("extra_body"),
     )
 
 

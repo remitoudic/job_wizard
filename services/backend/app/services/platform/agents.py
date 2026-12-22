@@ -144,6 +144,12 @@ def create_custom_openai_provider(
     )
 
 
+def extra_body_settings(provider_config: Optional[dict]) -> dict:
+    """Model settings with the request fields that only this provider needs."""
+    extra_body = (provider_config or {}).get("extra_body")
+    return {"extra_body": extra_body} if extra_body else {}
+
+
 # Configure Logfire
 logfire.configure(token=os.getenv("LOGFIRE_TOKEN"), send_to_logfire="if-token-present")
 
@@ -248,7 +254,7 @@ def create_json_agent(
         OpenAIModel(model_name=provider_config["model_1"], provider=provider),
         output_type=PromptedOutput(output_type),
         system_prompt=system_prompt,
-        model_settings={"temperature": 0.0},
+        model_settings={"temperature": 0.0, **extra_body_settings(provider_config)},
     )
 
 
@@ -286,6 +292,7 @@ def create_writing_agent(
     model_settings: dict = {
         "temperature": 0.7,
         "top_p": 0.9,
+        **extra_body_settings(provider_config if is_remote else None),
     }
 
     resolved_max_tokens = resolve_max_tokens(model_name, is_remote, provider_config)

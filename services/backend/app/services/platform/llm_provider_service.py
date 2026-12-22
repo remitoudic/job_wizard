@@ -127,6 +127,33 @@ class LLMProviderService:
             "keyless": False,
         }
 
+    def _build_deepseek_config(self) -> Optional[Dict[str, Any]]:
+        api_key = self._get_str_setting("DEEPSEEK_API_KEY", "")
+        if not api_key:
+            return None
+        if self._is_production() and not self._get_bool_setting(
+            "DEEPSEEK_ALLOW_IN_PRODUCTION", False
+        ):
+            return None
+
+        return {
+            "name": "deepseek",
+            "base_url": self._get_str_setting(
+                "DEEPSEEK_BASE_URL", "https://api.deepseek.com"
+            ),
+            "api_key": api_key,
+            "model_1": self._get_str_setting("DEEPSEEK_MODEL_1", "deepseek-flash"),
+            "model_2": self._get_str_setting("DEEPSEEK_MODEL_2", ""),
+            "max_tokens": self._get_optional_int_setting("DEEPSEEK_MAX_TOKENS", None),
+            # Thinking is on by default. It is slow and can use up the token limit
+            # before the letter is written.
+            "extra_body": {"thinking": {"type": "disabled"}},
+            "strip_auth_header": False,
+            "failover_only": False,
+            "prompt_logging": False,
+            "keyless": False,
+        }
+
     def _build_openrouter_config(self) -> Optional[Dict[str, Any]]:
         api_key = self._get_str_setting("OPENROUTER_API_KEY", "")
         if not api_key:
@@ -165,6 +192,10 @@ class LLMProviderService:
     def _build_provider_catalog(self) -> Dict[str, Dict[str, Any]]:
         """Build catalog of all configured and eligible OpenAI-compatible providers."""
         catalog: Dict[str, Dict[str, Any]] = {}
+
+        deepseek_cfg = self._build_deepseek_config()
+        if deepseek_cfg:
+            catalog["deepseek"] = deepseek_cfg
 
         groq_cfg = self._build_groq_config()
         if groq_cfg["api_key"] and self._is_provider_eligible(groq_cfg):
@@ -315,7 +346,7 @@ class LLMProviderService:
         """
         catalog = self._build_provider_catalog()
         order_str = self._get_str_setting(
-            "LLM_FAILOVER_ORDER", "groq,openrouter,axforge,clod,ovh,kilo"
+            "LLM_FAILOVER_ORDER", "deepseek,groq,openrouter,axforge,clod,ovh,kilo"
         )
         ordered_names = [
             part.strip().lower() for part in order_str.split(",") if part.strip()

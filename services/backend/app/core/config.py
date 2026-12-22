@@ -40,6 +40,16 @@ class Settings(BaseSettings):
     GROQ_BASE_URL: str = "https://api.groq.com/openai/v1"
     GROQ_MAX_TOKENS: Optional[int] = None
 
+    # DeepSeek Settings: "deepseek-flash" is DeepSeek-V4.1-Flash (release 1214).
+    # DeepSeek does not promise that API inputs are not stored or used for training,
+    # so production needs an explicit opt-in.
+    DEEPSEEK_API_KEY: str = ""
+    DEEPSEEK_BASE_URL: str = "https://api.deepseek.com"
+    DEEPSEEK_MODEL_1: str = "deepseek-flash"
+    DEEPSEEK_MODEL_2: str = ""
+    DEEPSEEK_MAX_TOKENS: Optional[int] = None
+    DEEPSEEK_ALLOW_IN_PRODUCTION: bool = False
+
     # NVIDIA NIM Settings
     NVIDIA_API_KEY: str = os.getenv("NVIDIA_API_KEY", "")
     NVIDIA_MODEL_1: str = os.getenv("NVIDIA_MODEL_1", "deepseek-ai/deepseek-v4.1-flash")
@@ -79,7 +89,7 @@ class Settings(BaseSettings):
     KILO_MAX_TOKENS: int = 2000
 
     # Failover Chain, Token Budgets, and Privacy Gating
-    LLM_FAILOVER_ORDER: str = "groq,openrouter,axforge,clod,ovh,kilo"
+    LLM_FAILOVER_ORDER: str = "deepseek,groq,openrouter,axforge,clod,ovh,kilo"
     EXTRA_FAILOVER_PROVIDERS: str = ""
     LLM_DEFAULT_MAX_TOKENS: int = 1200
     LLM_REASONING_MAX_TOKENS: int = 2000
