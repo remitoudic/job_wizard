@@ -1,0 +1,162 @@
+[
+  {
+    "id": "en-backend",
+    "language": "english",
+    "job_title": "Senior Backend Engineer",
+    "company": "LogiFlow",
+    "job_description": "LogiFlow runs a parcel network in 40 cities. You will design event pipelines in Kafka that track parcels in real time and replace our nightly batch jobs.\nRequirements\n5+ years with Python\nKafka and Postgres in production\nExperience with on-call duty",
+    "cv": "Summary: Backend engineer.\nExperience:\n- Senior Backend Engineer at Northwind Freight (2021 to now)\n  Replaced nightly imports with a Kafka pipeline handling 900,000 events per day. Data delay fell from 12 hours to 3 minutes.\n- Backend Engineer at Contoso Pay (2017 to 2021)\n  Ran a Postgres cluster for 300 merchants. Shared on-call duty in a team of 5.\nEducation: BSc Computer Science\nSkills: Python, Kafka, Postgres, Docker"
+  },
+  {
+    "id": "en-nurse",
+    "language": "english",
+    "job_title": "Ward Sister, Cardiology",
+    "company": "Harbourview Hospital",
+    "job_description": "Harbourview Hospital is opening a 24-bed cardiology ward. You will lead a team of nurses, plan shifts and reduce readmissions through better discharge planning.\nAbout you\nRegistered nurse with cardiac experience\nExperience leading shifts\nCalm communication with families",
+    "cv": "Experience:\n- Senior Staff Nurse, Cardiology at Millbrook General (2019 to now)\n  Leads shifts with 7 nurses. Introduced a discharge checklist that cut 30-day readmissions from 14% to 9%.\n- Staff Nurse at Eastgate Clinic (2015 to 2019)\n  Cared for patients after heart surgery. Trained 12 new nurses.\nEducation: BSc Nursing\nSkills: ECG interpretation, shift planning, patient education"
+  },
+  {
+    "id": "en-teacher",
+    "language": "english",
+    "job_title": "Head of Mathematics",
+    "company": "Oakfield Academy",
+    "job_description": "Oakfield Academy wants more pupils to choose maths after 16. You will lead a department of 9 teachers, renew the curriculum and support colleagues in the classroom.\nRequirements\nQualified teacher status\nExperience with curriculum design\nEvidence of improved results",
+    "cv": "Experience:\n- Mathematics Teacher and Key Stage 4 Lead at Riverside School (2016 to now)\n  Rewrote the Year 10 curriculum with 4 colleagues. The share of pupils with a pass rose from 61% to 74% in three years.\n- Mathematics Teacher at St Alban's School (2013 to 2016)\n  Started a weekly problem-solving club with 35 pupils.\nEducation: PGCE Mathematics\nSkills: Curriculum design, mentoring, GeoGebra"
+  },
+  {
+    "id": "en-marketing",
+    "language": "english",
+    "job_title": "Content Marketing Manager",
+    "company": "Greenleaf Energy",
+    "job_description": "Greenleaf Energy sells heat pumps to homeowners. Many visitors read our guides but never ask for a quote. You will own the content plan and turn readers into customers.\nRequirements\nExperience with SEO and email campaigns\nConfident with web analytics\nClear, friendly writing",
+    "cv": "Experience:\n- Content Lead at Solara Home (2020 to now)\n  Built a library of 60 guides on home insulation. Organic traffic doubled in 18 months, and quote requests from guides rose by 35%.\n- Copywriter at Brightline Agency (2017 to 2020)\n  Wrote email campaigns for 8 retail clients.\nEducation: BA English\nSkills: SEO, Google Analytics, email marketing, editing"
+  },
+  {
+    "id": "en-graduate",
+    "language": "english",
+    "job_title": "Junior Data Analyst",
+    "company": "Metro Transit",
+    "job_description": "Metro Transit wants buses to arrive on time. You will clean journey data, build dashboards and explain findings to planners.\nRequirements\nDegree with statistics\nSQL and Python basics\nCuriosity and clear explanations",
+    "cv": "Experience:\n- Data Intern at City Cycle Scheme (6 months, 2025)\n  Cleaned trip data from 120 stations in Python and built a dashboard that planners use to move bikes.\n- Volunteer Tutor at Westside Library (2023 to 2025)\n  Taught basic statistics to small groups.\nEducation: BSc Geography, dissertation on bus delays using SQL\nSkills: SQL, Python, Tableau"
+  },
+  {
+    "id": "ge-entwicklung",
+    "language": "german",
+    "job_title": "Backend-Entwicklerin (m/w/d)",
+    "company": "Kornblum Logistik GmbH",
+    "job_description": "Wir steuern Lager für 200 Handelskunden. Du entwickelst Schnittstellen in Python und löst unsere alten Dateiimporte ab.\nDein Profil\nMehrjährige Erfahrung mit Python\nREST-Schnittstellen und Postgres\nFreude an sauberer Dokumentation",
+    "cv": "Berufserfahrung:\n- Softwareentwicklerin bei Nordlicht Systeme (2020 bis heute)\n  Ersetzte 14 Dateiimporte durch REST-Schnittstellen in FastAPI. Fehlerhafte Bestellungen sanken um 60 %.\n- Junior-Entwicklerin bei Webwerk Kiel (2017 bis 2020)\n  Betreute Onlineshops für 9 Kunden.\nAusbildung: Bachelor Informatik\nKenntnisse: Python, FastAPI, Postgres, Docker"
+  },
+  {
+    "id": "ge-pflege",
+    "language": "german",
+    "job_title": "Pflegedienstleitung",
+    "company": "Seniorenzentrum Lindenhof",
+    "job_description": "Der Lindenhof betreut 80 Bewohnerinnen und Bewohner. Sie führen das Pflegeteam, planen die Dienste und sichern die Qualität der Dokumentation.\nIhr Profil\nExaminierte Pflegefachkraft\nErfahrung in der Führung eines Teams\nKenntnisse im Qualitätsmanagement",
+    "cv": "Berufserfahrung:\n- Wohnbereichsleiterin im Haus Abendsonne (2018 bis heute)\n  Führt 16 Pflegekräfte. Führte eine digitale Dokumentation ein, die 40 Minuten pro Schicht spart.\n- Pflegefachkraft im Klinikum Auental (2012 bis 2018)\n  Arbeit auf der geriatrischen Station.\nAusbildung: Examen Altenpflege, Weiterbildung Qualitätsmanagement\nKenntnisse: Dienstplanung, Wundversorgung, Qualitätsprüfungen"
+  },
+  {
+    "id": "ge-buchhaltung",
+    "language": "german",
+    "job_title": "Bilanzbuchhalter (m/w/d)",
+    "company": "Weber Maschinenbau AG",
+    "job_description": "Für unser Werk in Ulm suchen wir Unterstützung im Finanzwesen. Sie erstellen Monats- und Jahresabschlüsse und begleiten die Einführung von SAP S/4HANA.\nIhr Profil\nAbschluss als Bilanzbuchhalter\nErfahrung mit HGB\nSicher in SAP und Excel",
+    "cv": "Berufserfahrung:\n- Finanzbuchhalter bei Hartmann Werkzeuge (2016 bis heute)\n  Verkürzte den Monatsabschluss von 9 auf 5 Arbeitstage. Verantwortet die Konten von 3 Gesellschaften.\n- Buchhalter bei Steuerkanzlei Vogt (2012 bis 2016)\n  Erstellte Abschlüsse für 25 Mandanten.\nAusbildung: Geprüfter Bilanzbuchhalter (IHK)\nKenntnisse: HGB, SAP FI, DATEV, Excel"
+  },
+  {
+    "id": "ge-projekt",
+    "language": "german",
+    "job_title": "Projektleiterin Windenergie",
+    "company": "Nordsee Wind GmbH",
+    "job_description": "Wir planen Windparks an der Küste. Sie leiten Projekte von der Genehmigung bis zum Bau und halten Kontakt zu Gemeinden und Behörden.\nIhr Profil\nStudium im Bereich Energie oder Bau\nErfahrung mit Genehmigungsverfahren\nSicheres Auftreten vor Bürgern",
+    "cv": "Berufserfahrung:\n- Projektmanagerin bei Solarpark Elbe (2019 bis heute)\n  Brachte 6 Solarparks mit zusammen 48 Megawatt ans Netz. Leitete 20 Bürgerversammlungen.\n- Projektassistentin bei Ingenieurbüro Falk (2016 bis 2019)\n  Bereitete Bauanträge für Umspannwerke vor.\nAusbildung: Master Umwelttechnik\nKenntnisse: Genehmigungsrecht, MS Project, Moderation"
+  },
+  {
+    "id": "ge-verkauf",
+    "language": "german",
+    "job_title": "Filialleitung",
+    "company": "Buchhandlung Sternberg",
+    "job_description": "Unsere Buchhandlung soll wieder ein Treffpunkt im Viertel werden. Sie führen ein kleines Team, wählen das Sortiment aus und organisieren Lesungen.\nIhr Profil\nErfahrung im Einzelhandel\nLiebe zu Büchern\nOrganisationstalent",
+    "cv": "Berufserfahrung:\n- Stellvertretende Filialleiterin bei Papier & Co (2019 bis heute)\n  Führt 5 Mitarbeitende. Steigerte den Umsatz mit Kinderbüchern um 22 %.\n- Buchhändlerin bei Leseinsel (2014 bis 2019)\n  Organisierte 30 Lesungen mit regionalen Autoren.\nAusbildung: Buchhändlerin (IHK)\nKenntnisse: Warenwirtschaft, Einkauf, Veranstaltungen"
+  },
+  {
+    "id": "fr-developpeur",
+    "language": "french",
+    "job_title": "Développeuse full stack",
+    "company": "Mobilis Santé",
+    "job_description": "Mobilis Santé facilite la prise de rendez-vous médicaux. Vous développez notre application web et améliorez son accessibilité pour les patients âgés.\nProfil recherché\nMaîtrise de TypeScript et React\nExpérience des tests automatisés\nSensibilité à l'accessibilité",
+    "cv": "Expérience :\n- Développeuse front-end chez Voyages Azur (2020 à aujourd'hui)\n  A refait le parcours de réservation en React. Les abandons ont baissé de 28 %.\n- Développeuse web chez Studio Pixel (2017 à 2020)\n  A mis 11 sites aux normes d'accessibilité.\nFormation : Master informatique\nCompétences : TypeScript, React, Cypress, accessibilité"
+  },
+  {
+    "id": "fr-cuisine",
+    "language": "french",
+    "job_title": "Chef de cuisine",
+    "company": "Restaurant Le Verger",
+    "job_description": "Le Verger ouvre un second restaurant à Nantes, avec une carte courte et locale. Vous dirigez la cuisine, choisissez les producteurs et formez l'équipe.\nProfil recherché\nExpérience de chef ou de second\nConnaissance des produits de saison\nGestion des coûts",
+    "cv": "Expérience :\n- Second de cuisine à La Table du Port (2018 à aujourd'hui)\n  Encadre 6 personnes. A réduit le gaspillage alimentaire de 30 % en travaillant avec 12 producteurs locaux.\n- Chef de partie à l'Hôtel des Remparts (2014 à 2018)\n  Responsable des poissons pour 90 couverts par service.\nFormation : CAP Cuisine\nCompétences : cuisine de saison, gestion des coûts, formation"
+  },
+  {
+    "id": "fr-rh",
+    "language": "french",
+    "job_title": "Responsable recrutement",
+    "company": "Atelier Bois Durable",
+    "job_description": "Nous fabriquons des meubles et devons recruter 40 artisans en deux ans. Vous construisez les partenariats avec les écoles et suivez l'intégration des nouveaux.\nProfil recherché\nExpérience du recrutement dans l'industrie\nBon relationnel\nMaîtrise d'un outil de suivi des candidatures",
+    "cv": "Expérience :\n- Chargée de recrutement chez Métal Ouest (2019 à aujourd'hui)\n  A recruté 75 techniciens et créé des partenariats avec 5 lycées professionnels.\n- Assistante RH chez Transports Morel (2016 à 2019)\n  A organisé l'accueil des nouveaux chauffeurs.\nFormation : Licence ressources humaines\nCompétences : entretiens, partenariats écoles, Taleez"
+  },
+  {
+    "id": "fr-logistique",
+    "language": "french",
+    "job_title": "Responsable d'entrepôt",
+    "company": "Pharma Distribution Sud",
+    "job_description": "Notre entrepôt livre 600 pharmacies chaque jour. Vous organisez les équipes, garantissez la chaîne du froid et réduisez les erreurs de préparation.\nProfil recherché\nExpérience de la gestion d'entrepôt\nConnaissance de la chaîne du froid\nManagement d'équipe",
+    "cv": "Expérience :\n- Chef d'équipe logistique chez Frais Express (2017 à aujourd'hui)\n  Dirige 18 préparateurs. Les erreurs de préparation sont passées de 2,1 % à 0,6 %.\n- Préparateur de commandes chez Colis Plus (2013 à 2017)\n  A formé les intérimaires.\nFormation : BTS Transport et logistique\nCompétences : chaîne du froid, WMS, management"
+  },
+  {
+    "id": "fr-association",
+    "language": "french",
+    "job_title": "Coordinatrice de projets",
+    "company": "Association Rivières Vivantes",
+    "job_description": "L'association restaure des rivières avec des bénévoles. Vous coordonnez les chantiers, cherchez des financements et rendez compte aux partenaires publics.\nProfil recherché\nExpérience de la gestion de projets\nRédaction de dossiers de financement\nGoût du terrain",
+    "cv": "Expérience :\n- Chargée de projets à la Maison du Littoral (2020 à aujourd'hui)\n  A coordonné 9 chantiers avec 150 bénévoles et obtenu 240 000 euros de subventions.\n- Animatrice nature au Parc des Marais (2017 à 2020)\n  A accueilli des groupes scolaires.\nFormation : Master gestion de l'environnement\nCompétences : gestion de projets, subventions, animation"
+  },
+  {
+    "id": "sp-movil",
+    "language": "spanish",
+    "job_title": "Desarrollador Android",
+    "company": "Banco Ribera",
+    "job_description": "Banco Ribera renueva su aplicación móvil para dos millones de clientes. Desarrollará nuevas funciones en Kotlin y mejorará la estabilidad.\nRequisitos\nExperiencia con Kotlin\nPruebas automatizadas\nInterés por la seguridad",
+    "cv": "Experiencia:\n- Desarrollador Android en Viajes Lince (2019 a la actualidad)\n  Migró la aplicación de Java a Kotlin. Los fallos se redujeron un 45 %.\n- Desarrollador móvil en Taller Digital (2016 a 2019)\n  Publicó 7 aplicaciones para clientes locales.\nFormación: Grado en Ingeniería Informática\nHabilidades: Kotlin, Jetpack Compose, JUnit, GitLab CI"
+  },
+  {
+    "id": "sp-hotel",
+    "language": "spanish",
+    "job_title": "Directora de hotel",
+    "company": "Hotel Mirador del Sur",
+    "job_description": "El hotel tiene 65 habitaciones y quiere atraer visitantes también en invierno. Dirigirá el equipo, el presupuesto y la relación con empresas locales.\nRequisitos\nExperiencia en dirección hotelera\nGestión de presupuestos\nInglés fluido",
+    "cv": "Experiencia:\n- Subdirectora en Hotel Playa Clara (2018 a la actualidad)\n  Coordina a 32 empleados. Aumentó la ocupación de invierno del 38 % al 55 % con ofertas para grupos.\n- Jefa de recepción en Hostal Cervantes (2014 a 2018)\n  Implantó un nuevo sistema de reservas.\nFormación: Grado en Turismo\nHabilidades: presupuestos, ventas, inglés C1, francés B2"
+  },
+  {
+    "id": "sp-ambiental",
+    "language": "spanish",
+    "job_title": "Técnica de medio ambiente",
+    "company": "Aguas del Valle",
+    "job_description": "Aguas del Valle gestiona el agua de 18 municipios. Controlará la calidad, preparará informes y propondrá medidas para reducir pérdidas.\nRequisitos\nFormación en ciencias ambientales\nExperiencia en laboratorio\nRedacción de informes",
+    "cv": "Experiencia:\n- Analista en Laboratorio Tajo (2020 a la actualidad)\n  Analiza 200 muestras de agua al mes y redacta informes para 6 ayuntamientos.\n- Becaria en Parque Natural Sierra Alta (2019)\n  Midió la calidad de 15 arroyos.\nFormación: Grado en Ciencias Ambientales\nHabilidades: análisis químico, QGIS, normativa de aguas"
+  },
+  {
+    "id": "sp-atencion",
+    "language": "spanish",
+    "job_title": "Responsable de atención al cliente",
+    "company": "Muebles Nogal",
+    "job_description": "Muebles Nogal vende en línea en toda España. Dirigirá el equipo de atención al cliente y reducirá el tiempo de respuesta.\nRequisitos\nExperiencia dirigiendo equipos\nManejo de herramientas de tickets\nOrientación a resultados",
+    "cv": "Experiencia:\n- Supervisora de atención al cliente en Telefonía Norte (2019 a la actualidad)\n  Dirige a 14 agentes. El tiempo medio de respuesta bajó de 20 a 6 horas.\n- Agente en Seguros Alba (2015 a 2019)\n  Resolvió reclamaciones complejas.\nFormación: Técnico superior en comercio\nHabilidades: Zendesk, formación de equipos, análisis de encuestas"
+  },
+  {
+    "id": "sp-arquitectura",
+    "language": "spanish",
+    "job_title": "Arquitecta de rehabilitación",
+    "company": "Estudio Plaza Mayor",
+    "job_description": "El estudio rehabilita edificios históricos. Preparará proyectos, coordinará obras y buscará soluciones de eficiencia energética.\nRequisitos\nTítulo de Arquitectura\nExperiencia en rehabilitación\nManejo de Revit",
+    "cv": "Experiencia:\n- Arquitecta en Taller Muralla (2017 a la actualidad)\n  Dirigió la rehabilitación de 4 edificios protegidos y redujo su consumo de energía un 40 %.\n- Arquitecta júnior en Estudio Cobalto (2014 a 2017)\n  Dibujó planos para 10 viviendas.\nFormación: Máster en Arquitectura\nHabilidades: Revit, eficiencia energética, dirección de obra"
+  }
+]

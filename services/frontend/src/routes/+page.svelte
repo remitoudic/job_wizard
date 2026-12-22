@@ -1008,14 +1008,15 @@
 						generated_letters:
 							allCoverLetters.length > 0
 								? allCoverLetters.map((l) => ({
-										model: l.source && l.source.includes('GPT') ? 'gpt-4o' : 'llama-3.2-1b',
-										letter: l.text,
+										// Keep the original text, so edits can be compared with cover_letter_body
+										model: l.source || 'unknown',
+										letter: l.rawText,
 										timestamp: new Date().toISOString() // API expects this
 									}))
 								: [
 										{
-											model: 'gpt-4o',
-											letter: coverLetter,
+											model: source || 'unknown',
+											letter: originalCoverLetter || coverLetter,
 											timestamp: new Date().toISOString()
 										}
 									],
