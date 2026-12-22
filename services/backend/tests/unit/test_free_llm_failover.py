@@ -367,7 +367,7 @@ def test_reasoning_model_detection_and_max_tokens_resolution():
         )
         == 1200
     )
-    # NVIDIA omits max_tokens; local Ollama uses 300
+    # NVIDIA omits max_tokens; local Ollama uses OLLAMA_MAX_TOKENS
     assert (
         resolve_max_tokens(
             "meta/llama-4-maverick-17b-128e-instruct",
@@ -376,7 +376,7 @@ def test_reasoning_model_detection_and_max_tokens_resolution():
         )
         is None
     )
-    assert resolve_max_tokens("google/gemma-4-E2B-it", is_remote=False) == 300
+    assert resolve_max_tokens("google/gemma-4-E2B-it", is_remote=False) == 800
 
     # Agent wiring check
     reasoning_agent = create_writing_agent(
