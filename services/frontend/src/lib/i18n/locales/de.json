@@ -185,5 +185,15 @@
 		"accepted": "Angenommen",
 		"refused": "Abgelehnt",
 		"finish": "Abgeschlossen"
+	},
+	"match": {
+		"title": "So passt Ihre Erfahrung zur Stelle",
+		"intro": "Vergleichen Sie die wichtigsten Anforderungen mit Ihrem Lebenslauf.",
+		"start": "Vergleichen",
+		"loading": "Wird verglichen...",
+		"failed": "Der Vergleich ist im Moment nicht möglich. Ihr Anschreiben ist davon nicht betroffen.",
+		"found": "Aus Ihrem Lebenslauf:",
+		"missing": "Nicht in Ihrem Lebenslauf gefunden",
+		"hint": "Wenn Sie diese Erfahrung haben, ergänzen Sie sie im Lebenslauf oder in den Anweisungen und schreiben Sie das Anschreiben neu."
 	}
 }

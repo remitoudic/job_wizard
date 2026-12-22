@@ -185,5 +185,15 @@
 		"accepted": "Accepted",
 		"refused": "Refused",
 		"finish": "Finished"
+	},
+	"match": {
+		"title": "How your experience fits the job",
+		"intro": "Compare the main requirements with your CV.",
+		"start": "Compare",
+		"loading": "Comparing...",
+		"failed": "The comparison is not available right now. Your letter is not affected.",
+		"found": "From your CV:",
+		"missing": "Not found in your CV",
+		"hint": "If you have this experience, add it to your CV or to the custom guidance and write the letter again."
 	}
 }

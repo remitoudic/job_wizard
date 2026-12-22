@@ -19,6 +19,7 @@
 	} from '$lib/api';
 	import { auth } from '../stores/auth';
 	import SEO from '$lib/components/SEO.svelte';
+	import JobMatch from '$lib/components/JobMatch.svelte';
 	import ContextPreview from '$lib/components/ContextPreview.svelte';
 	import { generateCoverLetterFilename } from '$lib/pdfUtils';
 	import { watchJob, type ConnectionState } from '$lib/jobEvents';
@@ -3147,6 +3148,16 @@
 						</div>
 					</details>
 				</div>
+
+				<!-- Only possible with a CV. A new job or CV starts a new comparison -->
+				{#if contextText}
+					{#key `${editableJobDescription}\n${contextText}`}
+						<JobMatch
+							jobDescription={editableJobDescription || jobData?.description || ''}
+							cvText={contextText}
+						/>
+					{/key}
+				{/if}
 
 				<!-- Version Selector -->
 				<div

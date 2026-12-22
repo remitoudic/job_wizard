@@ -31,6 +31,7 @@ const FILES = [
 	'src/routes/+page.svelte',
 	'src/routes/+layout.svelte',
 	'src/lib/components/ContextPreview.svelte',
+	'src/lib/components/JobMatch.svelte',
 	'src/lib/components/Sidebar.svelte'
 ];
 

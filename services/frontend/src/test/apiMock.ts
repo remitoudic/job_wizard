@@ -7,6 +7,7 @@ export const apiMock = () => ({
 	generateCoverLetter: vi.fn(),
 	generatePdf: vi.fn(),
 	rewriteLetter: vi.fn(),
+	matchJob: vi.fn(),
 	uploadContext: vi.fn(),
 	uploadImage: vi.fn(),
 	saveApplication: vi.fn(),

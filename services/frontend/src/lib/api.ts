@@ -796,3 +796,20 @@ export async function rewriteLetter(request: {
 	});
 	return handleResponse(response, 'Failed to rewrite the letter');
 }
+
+export interface RequirementMatch {
+	requirement: string;
+	evidence: string | null;
+}
+
+export async function matchJob(request: {
+	job_description: string;
+	context_text: string;
+}): Promise<{ matches: RequirementMatch[] }> {
+	const response = await apiFetch(`${API_URL}/api/job-match`, {
+		method: 'POST',
+		headers: getHeaders(),
+		body: JSON.stringify(request)
+	});
+	return handleResponse(response, 'Failed to compare the job with the CV');
+}

@@ -185,5 +185,15 @@
 		"accepted": "Acceptée",
 		"refused": "Refusée",
 		"finish": "Terminée"
+	},
+	"match": {
+		"title": "Votre expérience et le poste",
+		"intro": "Comparez les principales exigences avec votre CV.",
+		"start": "Comparer",
+		"loading": "Comparaison en cours...",
+		"failed": "La comparaison n'est pas disponible pour le moment. Votre lettre n'est pas concernée.",
+		"found": "Dans votre CV :",
+		"missing": "Non trouvé dans votre CV",
+		"hint": "Si vous avez cette expérience, ajoutez-la à votre CV ou aux instructions, puis réécrivez la lettre."
 	}
 }

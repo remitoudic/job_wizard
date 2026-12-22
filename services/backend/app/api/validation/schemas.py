@@ -26,6 +26,11 @@ class CoverLetterRequest(BaseModel):
     language: Optional[str] = "english"  # "english" | "german"
 
 
+class JobMatchRequest(BaseModel):
+    job_description: str = Field(min_length=1, max_length=50_000)
+    context_text: str = Field(min_length=1, max_length=200_000)
+
+
 class RewriteRequest(BaseModel):
     text: str = Field(min_length=1, max_length=20_000)
     action: Literal["shorter", "more_formal", "paragraph"]
