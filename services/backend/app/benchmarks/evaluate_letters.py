@@ -12,10 +12,16 @@ import argparse
 import asyncio
 import json
 import statistics
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from app.services.cover_letter.fact_check import (
+    correction_prompt,
+    find_unsupported_facts,
+)
+from app.services.cover_letter.job_brief import create_job_brief
 from app.services.cover_letter.letter_judge import CRITERIA, judge_letters
 from app.services.cover_letter.letter_prompt import build_letter_prompt
 from app.services.cover_letter.llm_service import LLMService
@@ -45,11 +51,24 @@ def get_config(provider: str) -> Dict[str, Any]:
 
 
 async def evaluate_case(
-    case: Dict[str, Any], config: Dict[str, Any], judge: Optional[Dict[str, Any]]
+    case: Dict[str, Any],
+    config: Dict[str, Any],
+    judge: Optional[Dict[str, Any]],
+    use_brief: bool = False,
+    correct_facts: bool = False,
 ) -> Dict[str, Any]:
     """Write one letter and return its scores."""
     is_remote = config["name"] != "ollama"
     row: Dict[str, Any] = {"id": case["id"], "language": case["language"]}
+    known = [case["job_title"], case["company"], case["job_description"], case["cv"]]
+    brief = None
+    if use_brief:
+        start = time.perf_counter()
+        try:
+            brief = await create_job_brief(case["job_description"], case["cv"], config)
+        except Exception as e:
+            row["brief_error"] = type(e).__name__
+        row["brief_seconds"] = round(time.perf_counter() - start, 1)
     try:
         agent = create_writing_agent(
             config["model_1"],
@@ -64,15 +83,25 @@ async def evaluate_case(
             context_text=case["cv"],
             language=case["language"],
             is_remote=is_remote,
+            brief=brief,
         )
         result = await agent.run(prompt)
         body = LLMService.clean_model_output(result.output)
+        unsupported = find_unsupported_facts(body, known)
+        if unsupported and correct_facts:
+            second = await agent.run(correction_prompt(prompt, unsupported))
+            second_body = LLMService.clean_model_output(second.output)
+            remaining = find_unsupported_facts(second_body, known)
+            if len(remaining) < len(unsupported):
+                result, body, unsupported = second, second_body, remaining
         words = LETTER_WORDS if is_remote else LOCAL_LETTER_WORDS
         issues = check_letter(body, case["language"], case["company"], words)
         if result.response.finish_reason == "length":
             row["issues"] = ["incomplete"]
         else:
             row["issues"] = [issue.code for issue in issues]
+        if unsupported:
+            row["issues"].append("unsupported_fact")
         row["words"] = len(body.split())
     except Exception as e:
         return {**row, "error": type(e).__name__}
@@ -148,7 +177,9 @@ async def run(args: argparse.Namespace) -> Dict[str, Any]:
 
     async def limited(case: Dict[str, Any]) -> Dict[str, Any]:
         async with slots:
-            return await evaluate_case(case, config, judge)
+            return await evaluate_case(
+                case, config, judge, args.brief, args.correct_facts
+            )
 
     cases = load_cases(args.language)
     rows = await asyncio.gather(*(limited(case) for case in cases))
@@ -166,6 +197,10 @@ def main() -> None:
     parser.add_argument("--provider", default="ollama")
     parser.add_argument("--model", help="override the provider's first model")
     parser.add_argument("--language", action="append", help="can be repeated")
+    parser.add_argument("--brief", action="store_true", help="match job and CV first")
+    parser.add_argument(
+        "--correct-facts", action="store_true", help="rewrite unsupported claims once"
+    )
     parser.add_argument("--judge", action="store_true", help="also score with an LLM")
     parser.add_argument("--judge-provider", help="default: same as --provider")
     parser.add_argument("--parallel", type=int, default=2)

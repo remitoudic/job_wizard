@@ -93,6 +93,10 @@ class Settings(BaseSettings):
     LOCAL_PROMPT_JOB_MAX_CHARS: int = 3000
     LOCAL_PROMPT_CV_MAX_CHARS: int = 3000
 
+    # One request per letter job that matches the job requirements with the CV
+    JOB_BRIEF_ENABLED: bool = True
+    JOB_BRIEF_TIMEOUT_SECONDS: float = 12.0
+
     # Letter selection: collect letters during the window, then pick the best one
     LETTER_SELECTION_WINDOW_SECONDS: float = 20.0
     LETTER_JUDGE_ENABLED: bool = True

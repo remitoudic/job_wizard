@@ -20,8 +20,9 @@ import httpx
 from crewai import Agent, Task, Crew, Process
 from langchain_openai import ChatOpenAI
 
+from app.services.cover_letter.job_brief import JobBrief, format_brief
 from app.services.cover_letter.prompt_context import fit_cv_text
-from app.services.cover_letter.style_guide import get_style, writing_rules
+from app.services.cover_letter.style_guide import get_salutation, writing_rules
 from app.services.platform.llm_provider_service import llm_provider_service
 from app.core.config import settings
 
@@ -215,12 +216,16 @@ def run_crewai_generation(
     context_text: Optional[str] = None,
     language: str = "english",
     custom_instructions: Optional[str] = None,
+    brief: Optional[JobBrief] = None,
 ) -> str:
     """
     Kicks off the Sequential CrewAI process to generate a cover letter.
 
     Iterates through candidate model providers with automatic failover
     to ensure resilient generation even under rate limits or model deprecations.
+
+    When a job brief exists, it replaces the Analyst step: the job requirements are
+    already matched with evidence from the CV.
     """
     logger.info(f"Starting CrewAI generation for {company} - {job_title}")
 
@@ -228,8 +233,15 @@ def run_crewai_generation(
     candidates = get_candidate_configs()
     last_error = None
 
-    style = get_style(language)
-    rules = writing_rules(language)
+    contact = brief.contact_person if brief else None
+    salutation = get_salutation(language, contact)
+    rules = writing_rules(language, contact_person=contact)
+
+    evidence = (
+        f"EVIDENCE DOSSIER (each proof can serve as a Narrative Theme):\n{format_brief(brief)}\n\n"
+        if brief
+        else ""
+    )
 
     for candidate_config in candidates:
         provider_name = candidate_config.get("name", "unknown")
@@ -347,7 +359,7 @@ def run_crewai_generation(
                 description=f"""
                 Using the Analyst's Evidence & Narrative Dossier and the Candidate Background below, write a standout cover letter for the {job_title} role at {company}.
 
-                PARAGRAPH PLAN (after the salutation `{style.salutation}`):
+                PARAGRAPH PLAN (after the salutation `{salutation}`):
                 - Paragraph 1 (Hook): Name the role and company naturally and lead with a grounded thesis about why {company}'s challenges match the candidate's expertise.
                 - Paragraph 2 (Primary proof): Develop Narrative Theme 1 into one cohesive paragraph.
                 - Paragraph 3 (Complementary proof): Develop Narrative Theme 2 with a smooth transition from Paragraph 2.
@@ -359,7 +371,7 @@ def run_crewai_generation(
                 CUSTOM GUIDANCE: {custom_instructions if custom_instructions else "None"}
 
                 Candidate Background Reference:
-                {fit_cv_text(context_text, settings.PROMPT_CV_MAX_CHARS) if context_text else "See Analyst Dossier."}
+                {evidence}{fit_cv_text(context_text, settings.PROMPT_CV_MAX_CHARS) if context_text else "See Analyst Dossier."}
                 """,
                 expected_output="A cohesive 4-paragraph cover letter body starting with the salutation and ending with a call-to-action paragraph.",
                 agent=copywriter,
@@ -390,8 +402,12 @@ def run_crewai_generation(
             # ---------------------------------------------------------
 
             cover_letter_crew = Crew(
-                agents=[analyst, copywriter, editor],
-                tasks=[strategy_task, drafting_task, polish_task],
+                agents=[copywriter, editor] if brief else [analyst, copywriter, editor],
+                tasks=(
+                    [drafting_task, polish_task]
+                    if brief
+                    else [strategy_task, drafting_task, polish_task]
+                ),
                 process=Process.sequential,  # Tasks execute in exact order
                 verbose=True,
             )

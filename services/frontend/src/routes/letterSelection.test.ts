@@ -128,4 +128,17 @@ describe('Primary letter', () => {
 		await screen.findByText('Letter from the crew');
 		expect(screen.queryByText('Recommended')).not.toBeInTheDocument();
 	});
+
+	it('warns about claims that are not in the CV', async () => {
+		FakeEventSource.last.send({
+			status: 'completed',
+			text: 'I led 40 people',
+			source: 'Groq (a)',
+			alternative_id: '1',
+			unverified_facts: ['40', 'removed claim']
+		});
+		const warning = await screen.findByRole('alert');
+		expect(warning).toHaveTextContent('40');
+		expect(warning).not.toHaveTextContent('removed claim');
+	});
 });

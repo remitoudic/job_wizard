@@ -23,6 +23,8 @@ class Candidate:
     usage: Optional[Dict[str, Any]] = None
     issues: List[QualityIssue] = field(default_factory=list)
     score: Optional[int] = None
+    # Claims found in neither the job description nor the CV, shown to the user
+    unverified_facts: List[str] = field(default_factory=list)
 
     @property
     def is_usable(self) -> bool:
