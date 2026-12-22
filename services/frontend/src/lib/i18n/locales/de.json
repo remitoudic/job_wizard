@@ -69,7 +69,10 @@
 		"confirm_start_over": "Neu beginnen? Ihr Anschreiben und alle Änderungen werden gelöscht.",
 		"draft_found": "Sie haben ein unfertiges Anschreiben:",
 		"draft_restore": "Fortsetzen",
-		"draft_discard": "Entwurf löschen"
+		"draft_discard": "Entwurf löschen",
+		"connection_lost": "Verbindung verloren. Ihr Anschreiben wird möglicherweise trotzdem fertiggestellt.",
+		"reconnecting": "Verbindung unterbrochen. Neuer Versuch läuft...",
+		"retry": "Erneut versuchen"
 	},
 	"login": {
 		"welcome_back": "Willkommen zurück",

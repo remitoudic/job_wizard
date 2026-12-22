@@ -69,7 +69,10 @@
 		"confirm_start_over": "Recommencer ? Votre lettre et toutes vos modifications seront supprimées.",
 		"draft_found": "Vous avez une lettre inachevée :",
 		"draft_restore": "Continuer",
-		"draft_discard": "Supprimer le brouillon"
+		"draft_discard": "Supprimer le brouillon",
+		"connection_lost": "Connexion perdue. Votre lettre sera peut-être tout de même terminée.",
+		"reconnecting": "Connexion interrompue. Nouvelle tentative...",
+		"retry": "Réessayer"
 	},
 	"login": {
 		"welcome_back": "Ravi de vous revoir",

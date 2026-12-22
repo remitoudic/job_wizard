@@ -19,6 +19,7 @@
 	import SEO from '$lib/components/SEO.svelte';
 	import ContextPreview from '$lib/components/ContextPreview.svelte';
 	import { generateCoverLetterFilename } from '$lib/pdfUtils';
+	import { watchJob, type ConnectionState } from '$lib/jobEvents';
 	import { clearDraft, loadDraft, saveDraft } from '$lib/draft';
 	import { editVersion, personalise, type LetterVersion } from '$lib/letterVersions';
 	let jobUrl = '';
@@ -171,7 +172,9 @@
 	// Race Mode
 	let alternativeId = '';
 	let source = '';
-	let eventSource: EventSource | null = null;
+	let currentJobId = '';
+	let connection: ConnectionState = 'connected';
+	let stopWatching = () => {};
 
 	// Edit Mode - Body
 	let isEditing = false;
@@ -595,229 +598,8 @@
 
 			if (!job_id) throw new Error('No job ID received from server');
 
-			// Open SSE connection
-			eventSource?.close();
-			const events = new EventSource(`${API_URL}/api/events/${job_id}`);
-
-			eventSource = events;
-
-			events.onmessage = (event) => {
-				const data = JSON.parse(event.data);
-
-				let msg = data.message;
-				if (!msg) {
-					if (data.status === 'alternative_ready') {
-						msg = `Alternative draft completed by ${data.source}`;
-					} else if (data.status === 'error') {
-						msg = `An error occurred.`;
-					} else {
-						msg = `Processing: ${data.status}`;
-					}
-				}
-
-				// Add to progression list
-				generationProgress = [
-					...generationProgress,
-					{
-						status: data.step || data.status,
-						message: msg,
-						timestamp: Date.now()
-					}
-				];
-
-				// Handle Step: Extraction Done
-				if (data.status === 'extracted' && data.contact_info) {
-					const info = data.contact_info;
-					if (info.first_name) firstName = info.first_name;
-					if (info.surname) surname = info.surname;
-					if (info.email) email = info.email;
-					if (info.phone) phone = info.phone;
-					if (info.linkedin) linkedin = info.linkedin;
-					if (info.website) website = info.website;
-					if (info.address) address = info.address;
-					if (info.address_street) addressStreet = info.address_street;
-					if (info.address_postcode) addressPostcode = info.address_postcode;
-					if (info.address_city) addressCity = info.address_city;
-					if (info.address_country) addressCountry = info.address_country;
-
-					if (info.name && !userName) {
-						userName = info.name;
-					}
-				}
-
-				// Primary letter: the backend already picked the best one. Add it before
-				// any alternatives, so it always comes first and is never replaced.
-				if (
-					data.text &&
-					(data.status === 'partial' ||
-						(data.status === 'completed' && allCoverLetters.length === 0))
-				) {
-					const primaryVersion = {
-						text: data.text,
-						rawText: data.text,
-						unverifiedFacts: data.unverified_facts,
-						source: data.source
-					};
-					allCoverLetters = [primaryVersion, ...allCoverLetters.slice(1)];
-
-					originalCoverLetter = data.text;
-					updateNameInCoverLetter();
-
-					// As soon as the first letter is produced, go to step 3
-					if ($step !== 3) {
-						step.set(3);
-					}
-
-					if (data.alternative_id) {
-						alternativeId = data.alternative_id;
-					}
-					if (data.status === 'partial') {
-						isLoadingAlternatives = true;
-						setTimeout(() => loadAlternatives(), 2000);
-					}
-				}
-
-				// If backend provided pre-finished alternatives, add them now
-				if (data.alternatives && Array.isArray(data.alternatives)) {
-					data.alternatives.forEach((alt: any) => {
-						if (!allCoverLetters.some((l) => l.source === alt.source)) {
-							if (
-								alt.status === 'failed' ||
-								!alt.text ||
-								alt.text.startsWith('Generation failed')
-							) {
-								console.log(`Model generation failed for: ${alt.source}`, alt.text);
-								return;
-							}
-							allCoverLetters = [
-								...allCoverLetters,
-								{
-									text: alt.text,
-									rawText: alt.text,
-									unverifiedFacts: alt.unverified_facts,
-									source: alt.source,
-									status: alt.status || 'completed'
-								}
-							];
-						}
-					});
-				}
-
-				// Handle Step: Alternative Ready
-				if (data.status === 'alternative_ready') {
-					if (data.text && data.source && !allCoverLetters.some((l) => l.source === data.source)) {
-						if (data.text.startsWith('Generation failed')) {
-							console.log(`Model generation failed for: ${data.source}`, data.text);
-						} else {
-							allCoverLetters = [
-								...allCoverLetters,
-								{
-									text: data.text,
-									rawText: data.text,
-									unverifiedFacts: data.unverified_facts,
-									source: data.source,
-									status: 'completed'
-								}
-							];
-						}
-					}
-
-					// Always sync from data.alternatives if backend provides it
-					if (data.alternatives && Array.isArray(data.alternatives)) {
-						data.alternatives.forEach((alt: any) => {
-							if (!allCoverLetters.some((l) => l.source === alt.source)) {
-								if (
-									alt.status === 'failed' ||
-									!alt.text ||
-									alt.text.startsWith('Generation failed')
-								) {
-									console.log(`Model generation failed for: ${alt.source}`, alt.text);
-									return;
-								}
-								allCoverLetters = [
-									...allCoverLetters,
-									{
-										text: alt.text,
-										rawText: alt.text,
-										unverifiedFacts: alt.unverified_facts,
-										source: alt.source,
-										status: alt.status || 'completed'
-									}
-								];
-							}
-						});
-					}
-				}
-
-				// Handle Step: Completed
-				if (data.status === 'completed') {
-					if (data.text && data.source && !allCoverLetters.some((l) => l.source === data.source)) {
-						// 'completed' was emitted when the final background alternative finished
-						if (!data.text.startsWith('Generation failed')) {
-							allCoverLetters = [
-								...allCoverLetters,
-								{
-									text: data.text,
-									rawText: data.text,
-									unverifiedFacts: data.unverified_facts,
-									source: data.source,
-									status: 'completed'
-								}
-							];
-						}
-					}
-
-					// If backend provided pre-finished alternatives, add them now
-					if (data.alternatives && Array.isArray(data.alternatives)) {
-						data.alternatives.forEach((alt: any) => {
-							if (!allCoverLetters.some((l) => l.source === alt.source)) {
-								if (
-									alt.status === 'failed' ||
-									!alt.text ||
-									alt.text.startsWith('Generation failed')
-								) {
-									console.log(`Model generation failed for: ${alt.source}`, alt.text);
-									return;
-								}
-								allCoverLetters = [
-									...allCoverLetters,
-									{
-										text: alt.text,
-										rawText: alt.text,
-										unverifiedFacts: alt.unverified_facts,
-										source: alt.source,
-										status: alt.status || 'completed'
-									}
-								];
-							}
-						});
-					}
-
-					if (alternativeId) {
-						loadAlternatives();
-					}
-					isGenerating = false;
-					isLoadingAlternatives = false;
-					lastGeneratedJobDescription =
-						editableJobDescription ||
-						(jobData ? jobData.full_description || jobData.description : '');
-					events.close();
-				}
-
-				// Handle Error
-				if (data.status === 'error') {
-					error = data.message;
-					isGenerating = false;
-					isLoadingAlternatives = false;
-					events.close();
-				}
-			};
-
-			events.onerror = (e) => {
-				console.error('SSE Connection Error', e);
-				// We don't necessarily want to show error to user immediately
-				// as SSE auto-reconnects, but if we are still generating and it fails...
-			};
+			currentJobId = job_id;
+			listenToJob();
 
 			// Initialize Editable Header Fields if not already edited
 			if (!editableJobTitle) editableJobTitle = jobData?.title || '';
@@ -827,6 +609,227 @@
 			error = e.message || 'Failed to start generation';
 			isGenerating = false;
 			isLoadingAlternatives = false;
+		}
+	}
+
+	function listenToJob() {
+		stopListening();
+		stopWatching = watchJob(`${API_URL}/api/events/${currentJobId}`, handleJobEvent, (state) => {
+			connection = state;
+			if (state === 'lost') {
+				isGenerating = false;
+				isLoadingAlternatives = false;
+			}
+		});
+	}
+
+	function stopListening() {
+		stopWatching();
+		stopWatching = () => {};
+		connection = 'connected';
+	}
+
+	// Continue with the same job, so no second letter is written without need
+	function retryConnection() {
+		if (allCoverLetters.length > 0) isLoadingAlternatives = true;
+		else isGenerating = true;
+		listenToJob();
+	}
+
+	function handleJobEvent(data: any) {
+		let msg = data.message;
+		if (!msg) {
+			if (data.status === 'alternative_ready') {
+				msg = `Alternative draft completed by ${data.source}`;
+			} else if (data.status === 'error') {
+				msg = `An error occurred.`;
+			} else {
+				msg = `Processing: ${data.status}`;
+			}
+		}
+
+		// Add to progression list
+		const progressStatus = data.step || data.status;
+		// The latest status is sent again after a reconnect
+		if (generationProgress.at(-1)?.status !== progressStatus || progressStatus.endsWith('ready')) {
+			generationProgress = [
+				...generationProgress,
+				{ status: progressStatus, message: msg, timestamp: Date.now() }
+			];
+		}
+
+		// Handle Step: Extraction Done
+		if (data.status === 'extracted' && data.contact_info) {
+			const info = data.contact_info;
+			if (info.first_name) firstName = info.first_name;
+			if (info.surname) surname = info.surname;
+			if (info.email) email = info.email;
+			if (info.phone) phone = info.phone;
+			if (info.linkedin) linkedin = info.linkedin;
+			if (info.website) website = info.website;
+			if (info.address) address = info.address;
+			if (info.address_street) addressStreet = info.address_street;
+			if (info.address_postcode) addressPostcode = info.address_postcode;
+			if (info.address_city) addressCity = info.address_city;
+			if (info.address_country) addressCountry = info.address_country;
+
+			if (info.name && !userName) {
+				userName = info.name;
+			}
+		}
+
+		// Primary letter: the backend already picked the best one. Add it before
+		// any alternatives, so it always comes first. After a reconnect, the latest
+		// event is sent again: later events carry the primary letter separately.
+		const isFirstEvent = data.status === 'partial' || data.status === 'completed';
+		const primary = data.primary || (isFirstEvent && data.text ? data : null);
+		if (primary && allCoverLetters.length === 0) {
+			allCoverLetters = [
+				{
+					text: primary.text,
+					rawText: primary.text,
+					unverifiedFacts: primary.unverified_facts,
+					source: primary.source
+				}
+			];
+
+			originalCoverLetter = primary.text;
+			updateNameInCoverLetter();
+
+			// As soon as the first letter is produced, go to step 3
+			if ($step !== 3) {
+				step.set(3);
+			}
+
+			if (primary.alternative_id) {
+				alternativeId = primary.alternative_id;
+			}
+			if (data.status !== 'completed') {
+				isLoadingAlternatives = true;
+				setTimeout(() => loadAlternatives(), 2000);
+			}
+		}
+
+		// If backend provided pre-finished alternatives, add them now
+		if (data.alternatives && Array.isArray(data.alternatives)) {
+			data.alternatives.forEach((alt: any) => {
+				if (!allCoverLetters.some((l) => l.source === alt.source)) {
+					if (alt.status === 'failed' || !alt.text || alt.text.startsWith('Generation failed')) {
+						console.log(`Model generation failed for: ${alt.source}`, alt.text);
+						return;
+					}
+					allCoverLetters = [
+						...allCoverLetters,
+						{
+							text: alt.text,
+							rawText: alt.text,
+							unverifiedFacts: alt.unverified_facts,
+							source: alt.source,
+							status: alt.status || 'completed'
+						}
+					];
+				}
+			});
+		}
+
+		// Handle Step: Alternative Ready
+		if (data.status === 'alternative_ready') {
+			if (data.text && data.source && !allCoverLetters.some((l) => l.source === data.source)) {
+				if (data.text.startsWith('Generation failed')) {
+					console.log(`Model generation failed for: ${data.source}`, data.text);
+				} else {
+					allCoverLetters = [
+						...allCoverLetters,
+						{
+							text: data.text,
+							rawText: data.text,
+							unverifiedFacts: data.unverified_facts,
+							source: data.source,
+							status: 'completed'
+						}
+					];
+				}
+			}
+
+			// Always sync from data.alternatives if backend provides it
+			if (data.alternatives && Array.isArray(data.alternatives)) {
+				data.alternatives.forEach((alt: any) => {
+					if (!allCoverLetters.some((l) => l.source === alt.source)) {
+						if (alt.status === 'failed' || !alt.text || alt.text.startsWith('Generation failed')) {
+							console.log(`Model generation failed for: ${alt.source}`, alt.text);
+							return;
+						}
+						allCoverLetters = [
+							...allCoverLetters,
+							{
+								text: alt.text,
+								rawText: alt.text,
+								unverifiedFacts: alt.unverified_facts,
+								source: alt.source,
+								status: alt.status || 'completed'
+							}
+						];
+					}
+				});
+			}
+		}
+
+		// Handle Step: Completed
+		if (data.status === 'completed') {
+			if (data.text && data.source && !allCoverLetters.some((l) => l.source === data.source)) {
+				// 'completed' was emitted when the final background alternative finished
+				if (!data.text.startsWith('Generation failed')) {
+					allCoverLetters = [
+						...allCoverLetters,
+						{
+							text: data.text,
+							rawText: data.text,
+							unverifiedFacts: data.unverified_facts,
+							source: data.source,
+							status: 'completed'
+						}
+					];
+				}
+			}
+
+			// If backend provided pre-finished alternatives, add them now
+			if (data.alternatives && Array.isArray(data.alternatives)) {
+				data.alternatives.forEach((alt: any) => {
+					if (!allCoverLetters.some((l) => l.source === alt.source)) {
+						if (alt.status === 'failed' || !alt.text || alt.text.startsWith('Generation failed')) {
+							console.log(`Model generation failed for: ${alt.source}`, alt.text);
+							return;
+						}
+						allCoverLetters = [
+							...allCoverLetters,
+							{
+								text: alt.text,
+								rawText: alt.text,
+								unverifiedFacts: alt.unverified_facts,
+								source: alt.source,
+								status: alt.status || 'completed'
+							}
+						];
+					}
+				});
+			}
+
+			if (alternativeId) {
+				loadAlternatives();
+			}
+			isGenerating = false;
+			isLoadingAlternatives = false;
+			lastGeneratedJobDescription =
+				editableJobDescription || (jobData ? jobData.full_description || jobData.description : '');
+			stopListening();
+		}
+
+		// Handle Error
+		if (data.status === 'error') {
+			error = data.message;
+			isGenerating = false;
+			isLoadingAlternatives = false;
+			stopListening();
 		}
 	}
 
@@ -888,6 +891,7 @@
 				} else {
 					isLoadingAlternatives = false;
 					isGenerating = false;
+					stopListening();
 				}
 			}
 		} catch (e) {
@@ -1088,8 +1092,8 @@
 
 	function reset() {
 		clearDraft();
-		eventSource?.close();
-		eventSource = null;
+		stopListening();
+		currentJobId = '';
 		alternativeId = '';
 		allCoverLetters = [];
 		currentVersionIndex = 0;
@@ -1222,7 +1226,7 @@
 		isMounted = true;
 		return () => {
 			document.removeEventListener('click', handleClickOutside);
-			eventSource?.close();
+			stopListening();
 		};
 	});
 </script>
@@ -1309,6 +1313,26 @@
 		</div>
 
 		<!-- Error Message -->
+		{#if connection !== 'connected'}
+			<div
+				role={connection === 'lost' ? 'alert' : 'status'}
+				class="mb-8 p-4 rounded-md border border-[#FCD34D] bg-[#FFFBEB] text-sm text-[#92400E] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+			>
+				{#if connection === 'lost'}
+					<span>
+						{$_('main.connection_lost', {
+							default: 'Connection lost. Your letter may still be finished in the meantime.'
+						})}
+					</span>
+					<button on:click={retryConnection} class="btn btn-primary text-sm py-2 px-5 shrink-0">
+						{$_('main.retry', { default: 'Retry' })}
+					</button>
+				{:else}
+					{$_('main.reconnecting', { default: 'Connection interrupted. Reconnecting...' })}
+				{/if}
+			</div>
+		{/if}
+
 		{#if availableDraft}
 			<div
 				role="status"

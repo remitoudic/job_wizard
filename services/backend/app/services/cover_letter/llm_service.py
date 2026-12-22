@@ -745,7 +745,16 @@ class LLMService:
 
                     task = asyncio.create_task(
                         self._process_alternatives(
-                            pending, alt_id, job_id, task_start_times
+                            pending,
+                            alt_id,
+                            job_id,
+                            task_start_times,
+                            primary={
+                                "text": winner_text,
+                                "source": winner_source,
+                                "unverified_facts": selection.winner.unverified_facts,
+                                "alternative_id": alt_id,
+                            },
                         )
                     )
                     self.background_tasks.add(task)
@@ -797,9 +806,19 @@ class LLMService:
                 raise Exception(f"All models failed. Errors: {error_summary}")
 
     async def _process_alternatives(
-        self, pending_tasks, alt_id: str, job_id: str, task_start_times: dict
+        self,
+        pending_tasks,
+        alt_id: str,
+        job_id: str,
+        task_start_times: dict,
+        primary: Optional[Dict[str, Any]] = None,
     ):
-        """Handle the slower tasks concurrently and fully independently."""
+        """
+        Handle the slower tasks concurrently and fully independently.
+
+        Each event replaces the stored job status. It carries the `primary` letter, so
+        a page that reconnects later still gets the chosen letter.
+        """
         logger = logging.getLogger("app.services.cover_letter.llm_service")
 
         tasks = list(pending_tasks)
@@ -871,6 +890,7 @@ class LLMService:
                     "source": alt["source"],
                     "unverified_facts": alt.get("unverified_facts", []),
                     "alternatives": current_alternatives,
+                    "primary": primary,
                 }
                 if pending_status:
                     notification_payload["status"] = "alternative_ready"
