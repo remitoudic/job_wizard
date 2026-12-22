@@ -21,7 +21,7 @@
 		href="/"
 		data-sveltekit-reload
 		class="p-2 text-[#64748B] hover:text-[#0369A1] transition-all duration-200 hover:scale-110 group relative"
-		title="Home"
+		title={$_('nav.dashboard', { default: 'Dashboard' })}
 	>
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
@@ -39,7 +39,7 @@
 		</svg>
 		<span
 			class="absolute left-full ml-4 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap pointer-events-none"
-			>Home</span
+			>{$_('nav.home', { default: 'Home' })}</span
 		>
 	</a>
 	<div class="w-8 h-[1px] bg-[#334155]"></div>
@@ -51,7 +51,7 @@
 			)
 				? 'text-[#0369A1]'
 				: ''}"
-			title="Applications"
+			title={$_('nav.applications', { default: 'Applications' })}
 		>
 			{#if isActive('/applications')}<div
 					class="absolute left-0 top-0 bottom-0 w-1 bg-[#0369A1] rounded-r"
@@ -81,7 +81,7 @@
 			)
 				? 'text-[#0369A1]'
 				: ''}"
-			title="CV Refresh"
+			title={$_('nav.cv_refresh', { default: 'CV Refresh' })}
 		>
 			{#if isActive('/cv-refresh')}<div
 					class="absolute left-0 top-0 bottom-0 w-1 bg-[#0369A1] rounded-r"
@@ -111,7 +111,7 @@
 			)
 				? 'text-[#0369A1]'
 				: ''}"
-			title="Profile"
+			title={$_('nav.profile', { default: 'Profile' })}
 		>
 			{#if isActive('/profile')}<div
 					class="absolute left-0 top-0 bottom-0 w-1 bg-[#0369A1] rounded-r"
@@ -119,7 +119,7 @@
 			{#if $auth.user?.profile_picture_url}
 				<img
 					src={$auth.user.profile_picture_url}
-					alt="Profile"
+					alt={$_('nav.profile', { default: 'Profile' })}
 					class="h-6 w-6 rounded-full object-cover border border-[#334155]"
 				/>
 			{:else}
@@ -149,7 +149,7 @@
 			)
 				? 'text-[#0369A1]'
 				: ''}"
-			title="Why use this?"
+			title={$_('nav.why', { default: 'Why use this?' })}
 		>
 			{#if isActive('/why')}<div
 					class="absolute left-0 top-0 bottom-0 w-1 bg-[#0369A1] rounded-r"
@@ -180,7 +180,7 @@
 				)
 					? 'text-[#0369A1]'
 					: ''}"
-				title="Admin"
+				title={$_('nav.admin', { default: 'Admin' })}
 			>
 				{#if isActive('/admin')}<div
 						class="absolute left-0 top-0 bottom-0 w-1 bg-[#0369A1] rounded-r"
@@ -208,7 +208,7 @@
 	<button
 		on:click={handleLogout}
 		class="p-2 text-[#64748B] hover:text-[#EF4444] transition-all duration-200 hover:scale-110 group relative"
-		title="Logout"
+		title={$_('nav.logout', { default: 'Logout' })}
 	>
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
@@ -292,7 +292,7 @@
 			{#if $auth.user?.profile_picture_url}
 				<img
 					src={$auth.user.profile_picture_url}
-					alt="Profile"
+					alt={$_('nav.profile', { default: 'Profile' })}
 					class="h-6 w-6 rounded-full object-cover border border-[#334155]"
 				/>
 			{:else}
