@@ -779,3 +779,20 @@ export async function deleteApiKey(keyId: number): Promise<void> {
 	});
 	await handleResponse<any>(response, 'Failed to revoke API key');
 }
+
+export type RewriteAction = 'shorter' | 'more_formal' | 'paragraph';
+
+export async function rewriteLetter(request: {
+	text: string;
+	action: RewriteAction;
+	paragraph_index?: number;
+	language: string;
+	company: string;
+}): Promise<{ text: string; source: string; unverified_facts: string[] }> {
+	const response = await apiFetch(`${API_URL}/api/cover-letter/rewrite`, {
+		method: 'POST',
+		headers: getHeaders(),
+		body: JSON.stringify(request)
+	});
+	return handleResponse(response, 'Failed to rewrite the letter');
+}

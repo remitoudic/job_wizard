@@ -5,6 +5,7 @@ from pathlib import Path
 import uuid
 
 from app.services.cover_letter.llm_service import LLMService
+from app.services.cover_letter.letter_rewrite import RewriteResult, rewrite_letter
 from app.services.cover_letter.pdf_service import PDFService
 from app.services.cover_letter.pdf_parser import PDFParser
 from app.services.platform.backup_service import BackupService
@@ -12,6 +13,7 @@ from app.services.cover_letter.workflows import CoverLetterWorkflow
 
 from app.api.validation.schemas import (
     CoverLetterRequest,
+    RewriteRequest,
 )
 from app.core.config import settings
 from app.core.pubsub import pubsub_manager
@@ -185,6 +187,26 @@ async def upload_context(file: UploadFile = File(...)):
         raise HTTPException(
             status_code=500, detail=f"Failed to process context file: {str(e)}"
         )
+
+
+@router.post("/cover-letter/rewrite", response_model=RewriteResult)
+async def rewrite_cover_letter(request: RewriteRequest):
+    """
+    Make a letter shorter or more formal, or rewrite one paragraph.
+    `paragraph_index` counts the blocks separated by blank lines.
+    """
+    try:
+        return await rewrite_letter(
+            request.text,
+            request.action,
+            request.paragraph_index,
+            request.language,
+            request.company,
+        )
+    except IndexError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=502, detail="The text could not be rewritten")
 
 
 @router.get("/cover-letter/alternative/{alt_id}")

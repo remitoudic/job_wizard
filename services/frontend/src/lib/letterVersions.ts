@@ -9,6 +9,8 @@ export interface LetterVersion {
 	isEdited?: boolean;
 	/** The name that was put into `text`, so it can be replaced later. */
 	appliedName?: string;
+	/** Earlier states, so a rewrite can be undone. */
+	history?: LetterVersion[];
 }
 
 const PLACEHOLDER = /\[?Your Name\]?/gi;
@@ -49,4 +51,24 @@ export function personalise(version: LetterVersion, name: string): LetterVersion
 /** Store the user's own text for a version. */
 export function editVersion(version: LetterVersion, text: string): LetterVersion {
 	return { ...version, text, isEdited: true };
+}
+
+/** Replace the text by a rewritten one and remember the state before. */
+export function applyRewrite(
+	version: LetterVersion,
+	text: string,
+	unverifiedFacts: string[] = []
+): LetterVersion {
+	const { history = [], ...before } = version;
+	const facts = [...new Set([...(version.unverifiedFacts ?? []), ...unverifiedFacts])];
+	return {
+		...editVersion(version, text),
+		unverifiedFacts: facts,
+		history: [...history, before]
+	};
+}
+
+export function undoRewrite(version: LetterVersion): LetterVersion {
+	const before = version.history?.at(-1);
+	return before ? { ...before, history: version.history?.slice(0, -1) } : version;
 }

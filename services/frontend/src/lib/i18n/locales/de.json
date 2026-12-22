@@ -151,7 +151,13 @@
 		"show_context": "Angaben anzeigen",
 		"hide_context": "Angaben ausblenden",
 		"preview": "Vorschau",
-		"url_example": "z. B. https://www.linkedin.com/jobs/view/..."
+		"url_example": "z. B. https://www.linkedin.com/jobs/view/...",
+		"shorter": "Kürzer",
+		"more_formal": "Formeller",
+		"rewrite_paragraph": "Diesen Absatz neu schreiben",
+		"undo": "Rückgängig",
+		"rewriting": "Wird neu geschrieben...",
+		"rewrite_failed": "Der Text konnte nicht neu geschrieben werden. Ihr Anschreiben ist unverändert."
 	},
 	"login": {
 		"welcome_back": "Willkommen zurück",

@@ -71,6 +71,16 @@ _REWRITE_TIMEOUT_SECONDS = 20.0
 _SIGNATURE_WINDOW = 8
 
 
+def find_signature_start(lines: list[str]) -> Optional[int]:
+    """Return the index of the line where the sign-off begins, or None."""
+    content_indexes = [i for i, line in enumerate(lines) if line.strip()]
+    for i in content_indexes[-_SIGNATURE_WINDOW:]:
+        line = lines[i].strip()
+        if _SIGN_OFF_LINE.match(line) or _FRENCH_CLOSING_LINE.match(line):
+            return i
+    return None
+
+
 class LLMService:
     """Service for generating cover letters using Pydantic AI Agents"""
 
@@ -154,12 +164,7 @@ class LLMService:
         # 2. Strip Footer/Signature
         # Only a sign-off on its own line near the end counts as a signature, so
         # "I sincerely believe ..." inside a paragraph never truncates the letter.
-        content_indexes = [i for i, line in enumerate(lines) if line.strip()]
-        for i in content_indexes[-_SIGNATURE_WINDOW:]:
-            line_str = lines[i].strip()
-            if _SIGN_OFF_LINE.match(line_str) or _FRENCH_CLOSING_LINE.match(line_str):
-                lines = lines[:i]
-                break
+        lines = lines[: find_signature_start(lines)]
 
         return "\n".join(lines).strip()
 
