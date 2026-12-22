@@ -47,7 +47,6 @@
 		showDuplicateWarning = false;
 		duplicateCheckResult = null;
 		step.set(2);
-		handleGenerateCoverLetter();
 	}
 
 	function handleCancelDuplicate() {
@@ -505,6 +504,7 @@
 			editableCompany = jobData?.company || '';
 			editableJobDescription = jobData?.full_description || jobData?.description || '';
 			lastGeneratedJobDescription = '';
+			clearLetter();
 
 			// Step 2: Check for duplicates using the resolved canonical URL
 			if ($auth.isAuthenticated && jobData?.url) {
@@ -525,8 +525,6 @@
 
 			if (advance) {
 				step.set(2);
-				// Auto-start generation in background
-				handleGenerateCoverLetter();
 			}
 		} catch (e: any) {
 			error = e.message || 'Failed to parse job URL';
@@ -580,6 +578,8 @@
 			jobData.description = editableJobDescription;
 			jobData.full_description = editableJobDescription;
 		}
+		jobData.title = editableJobTitle || jobData.title;
+		jobData.company = editableCompany || jobData.company;
 
 		isGenerating = true;
 		error = '';
@@ -696,8 +696,8 @@
 			originalCoverLetter = primary.text;
 			updateNameInCoverLetter();
 
-			// As soon as the first letter is produced, go to step 3
-			if ($step !== 3) {
+			// Show the first letter, unless the user went back to change something
+			if ($step === 2) {
 				step.set(3);
 			}
 
@@ -916,6 +916,14 @@
 			return;
 		}
 		error = '';
+		// A letter for another job must not be shown for this one
+		if (
+			jobData?.title !== manualTitle ||
+			jobData?.company !== manualCompany ||
+			jobData?.description !== manualDescription
+		) {
+			clearLetter();
+		}
 		jobData = {
 			title: manualTitle,
 			company: manualCompany,
@@ -1090,18 +1098,26 @@
 		}
 	}
 
-	function reset() {
-		clearDraft();
+	function clearLetter() {
 		stopListening();
 		currentJobId = '';
 		alternativeId = '';
 		allCoverLetters = [];
 		currentVersionIndex = 0;
 		generationProgress = [];
+		isGenerating = false;
 		isLoadingAlternatives = false;
+		coverLetter = '';
 		originalCoverLetter = '';
+		isEditing = false;
 		tempCoverLetter = '';
 		source = '';
+		invalidatePdf();
+	}
+
+	function reset() {
+		clearDraft();
+		clearLetter();
 		website = '';
 		address = '';
 		addressStreet = '';
@@ -1885,6 +1901,7 @@
 							<input
 								id="edit-role"
 								type="text"
+								disabled={isGenerating}
 								bind:value={editableJobTitle}
 								class="w-full bg-transparent border-none p-0 text-lg font-bold text-[#0F172A] focus:ring-0 outline-none"
 								placeholder="Job Title"
@@ -1902,6 +1919,7 @@
 							<input
 								id="edit-company"
 								type="text"
+								disabled={isGenerating}
 								bind:value={editableCompany}
 								class="w-full bg-transparent border-none p-0 text-lg font-bold text-[#0F172A] focus:ring-0 outline-none"
 								placeholder="Company Name"
@@ -1934,6 +1952,7 @@
 						<div class="p-4 border-t border-[#E2E8F0] bg-white">
 							<textarea
 								id="edit-job-description"
+								disabled={isGenerating}
 								bind:value={editableJobDescription}
 								on:input={() => {
 									if (jobData) {
