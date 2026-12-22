@@ -168,7 +168,7 @@
 	let manualCompany = '';
 	let manualDescription = '';
 
-	// Race Mode
+	// Versions from different models
 	let alternativeId = '';
 	let source = '';
 	let currentJobId = '';
@@ -336,6 +336,12 @@
 	// Claims the backend could not find in the job or CV and that are still in the text
 	$: unverifiedFacts = (allCoverLetters[currentVersionIndex]?.unverifiedFacts || []).filter(
 		(fact) => coverLetter.includes(fact)
+	);
+	// New versions are added at the end, so names never change
+	$: versionNames = allCoverLetters.map((_version, index) =>
+		index === 0
+			? $_('main.best_match', { default: 'Best match' })
+			: `${$_('main.version', { default: 'Version' })} ${index + 1}`
 	);
 	let isLoadingAlternatives = false;
 
@@ -2107,7 +2113,7 @@
 								></span>
 								<span class="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
 							</span>
-							{$_('main.ai_engine_progression', { default: 'AI Engine Progression' })}
+							{$_('main.writing_letter', { default: 'Writing your letter' })}
 						</h3>
 						<div class="space-y-3">
 							{#each generationProgress as progressItem, i}
@@ -2906,17 +2912,15 @@
 					class="mb-8 p-6 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
 				>
 					<div class="space-y-1">
-						<span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]"
-							>Active Model</span
-						>
-						<div class="flex flex-wrap items-center gap-2">
-							<span class="text-base font-bold text-[#0F172A]">{source || 'AI Engine'}</span>
-							{#if currentVersionIndex === 0 && allCoverLetters.length > 1}
-								<span
-									class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100"
-								>
-									Recommended
-								</span>
+						<span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+							{$_('main.selected_version', { default: 'Selected version' })}
+						</span>
+						<div class="flex flex-wrap items-baseline gap-2">
+							<span class="text-base font-bold text-[#0F172A]">
+								{versionNames[currentVersionIndex]}
+							</span>
+							{#if source}
+								<span class="text-xs text-[#64748B]">{source}</span>
 							{/if}
 						</div>
 					</div>
@@ -2925,7 +2929,6 @@
 						{#if isLoadingAlternatives || isGenerating}
 							<div
 								class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-xs font-semibold text-[#0369A1]"
-								title="Other AI models are still generating in the background"
 							>
 								<svg
 									class="animate-spin h-3.5 w-3.5 text-[#0369A1]"
@@ -2947,7 +2950,7 @@
 										d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
 									></path>
 								</svg>
-								<span>Generating other models...</span>
+								<span>{$_('main.writing_versions', { default: 'Writing more versions...' })}</span>
 							</div>
 						{/if}
 
@@ -2955,14 +2958,14 @@
 							<div class="flex flex-col min-w-[200px]">
 								<select
 									id="version-select"
+									aria-label={$_('main.selected_version', { default: 'Selected version' })}
 									value={currentVersionIndex}
 									on:change={(e) => switchVersion(parseInt(e.currentTarget.value))}
 									class="block w-full px-3 py-2 text-sm font-semibold bg-white border border-[#E2E8F0] rounded-lg text-[#475569] hover:border-[#0369A1] focus:outline-none focus:ring-1 focus:ring-[#0369A1] focus:border-[#0369A1] transition-all cursor-pointer"
 								>
-									{#each allCoverLetters as version, index}
+									{#each allCoverLetters as _version, index}
 										<option value={index}>
-											{version.source}
-											{index === 0 ? ' (Winner)' : ''}
+											{versionNames[index]}
 										</option>
 									{/each}
 								</select>

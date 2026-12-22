@@ -21,14 +21,14 @@
 		"error": "Échec de la mise à jour du profil"
 	},
 	"progress": {
-		"extracting": "Analyse du contexte de votre profil...",
-		"extracted": "Analyse du profil terminée.",
-		"generating": "Démarrage de la génération avec l'IA...",
+		"extracting": "Lecture de votre profil...",
+		"extracted": "Votre profil a été lu.",
+		"generating": "Rédaction de plusieurs versions de votre lettre...",
 		"matching": "Comparaison de votre expérience avec le poste...",
 		"comparing": "Première lettre prête. Comparaison avec les autres...",
-		"partial": "Lettre principale prête. Traitement des alternatives...",
-		"alternative_ready": "Brouillon alternatif terminé.",
-		"completed": "Génération terminée !",
+		"partial": "Votre lettre est prête. D'autres versions suivent...",
+		"alternative_ready": "Une autre version est prête.",
+		"completed": "Vos lettres sont prêtes !",
 		"error": "Une erreur s'est produite."
 	},
 	"main": {
@@ -62,7 +62,11 @@
 		"key_requirements": "Exigences clés détectées",
 		"back": "Retour",
 		"generate_btn": "Générer la lettre",
-		"ai_engine_progression": "Progression de l'IA",
+		"writing_letter": "Rédaction de votre lettre",
+		"selected_version": "Version sélectionnée",
+		"best_match": "Meilleure correspondance",
+		"version": "Version",
+		"writing_versions": "Rédaction d'autres versions...",
 		"your_cover_letter": "Votre lettre de motivation",
 		"unverified_facts": "Veuillez vérifier ces informations. Elles ne figurent ni dans votre CV ni dans l'offre :",
 		"review_edit_download": "Révisez, modifiez et téléchargez votre brouillon personnalisé.",

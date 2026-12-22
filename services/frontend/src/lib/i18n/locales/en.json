@@ -21,14 +21,14 @@
 		"error": "Failed to update profile"
 	},
 	"progress": {
-		"extracting": "Analyzing your profile context...",
-		"extracted": "Profile analysis complete.",
-		"generating": "Starting generation race using AI...",
+		"extracting": "Reading your profile...",
+		"extracted": "Your profile has been read.",
+		"generating": "Writing several versions of your letter...",
 		"matching": "Matching your experience with the job...",
 		"comparing": "First letter ready. Comparing it with the others...",
-		"partial": "Primary letter ready. Processing alternatives...",
-		"alternative_ready": "Alternative draft completed.",
-		"completed": "Generation complete!",
+		"partial": "Your letter is ready. Writing more versions...",
+		"alternative_ready": "Another version is ready.",
+		"completed": "Your letters are ready!",
 		"error": "An error occurred."
 	},
 	"main": {
@@ -62,7 +62,11 @@
 		"key_requirements": "Key Requirements Detected",
 		"back": "Back",
 		"generate_btn": "Generate Cover Letter",
-		"ai_engine_progression": "AI Engine Progression",
+		"writing_letter": "Writing your letter",
+		"selected_version": "Selected version",
+		"best_match": "Best match",
+		"version": "Version",
+		"writing_versions": "Writing more versions...",
 		"your_cover_letter": "Your Cover Letter",
 		"unverified_facts": "Please check these details. They are not in your CV or the job description:",
 		"review_edit_download": "Review, edit, and download your personalized draft.",

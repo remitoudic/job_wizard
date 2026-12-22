@@ -21,14 +21,14 @@
 		"error": "Fehler beim Aktualisieren des Profils"
 	},
 	"progress": {
-		"extracting": "Analyse Ihres Profilkontexts...",
-		"extracted": "Profilanalyse abgeschlossen.",
-		"generating": "Start der Generierung mit KI...",
+		"extracting": "Ihr Profil wird gelesen...",
+		"extracted": "Ihr Profil wurde gelesen.",
+		"generating": "Mehrere Versionen Ihres Anschreibens werden geschrieben...",
 		"matching": "Ihre Erfahrung wird mit der Stelle abgeglichen...",
 		"comparing": "Erstes Anschreiben fertig. Vergleich mit den anderen läuft...",
-		"partial": "Hauptschreiben fertig. Alternativen werden verarbeitet...",
-		"alternative_ready": "Alternativer Entwurf abgeschlossen.",
-		"completed": "Generierung abgeschlossen!",
+		"partial": "Ihr Anschreiben ist fertig. Weitere Versionen folgen...",
+		"alternative_ready": "Eine weitere Version ist fertig.",
+		"completed": "Ihre Anschreiben sind fertig!",
 		"error": "Ein Fehler ist aufgetreten."
 	},
 	"main": {
@@ -62,7 +62,11 @@
 		"key_requirements": "Erkannte Hauptanforderungen",
 		"back": "Zurück",
 		"generate_btn": "Anschreiben generieren",
-		"ai_engine_progression": "KI-Engine-Fortschritt",
+		"writing_letter": "Ihr Anschreiben wird geschrieben",
+		"selected_version": "Ausgewählte Version",
+		"best_match": "Beste Übereinstimmung",
+		"version": "Version",
+		"writing_versions": "Weitere Versionen werden geschrieben...",
 		"your_cover_letter": "Ihr Anschreiben",
 		"unverified_facts": "Bitte prüfen Sie diese Angaben. Sie stehen weder in Ihrem Lebenslauf noch in der Stellenanzeige:",
 		"review_edit_download": "Überprüfen, bearbeiten und laden Sie Ihren personalisierten Entwurf herunter.",
