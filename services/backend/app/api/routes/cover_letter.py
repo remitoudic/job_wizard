@@ -5,14 +5,17 @@ from pathlib import Path
 import uuid
 
 from app.services.cover_letter.llm_service import LLMService
+from app.services.cover_letter.job_match import JobMatchResult, match_job
 from app.services.cover_letter.letter_rewrite import RewriteResult, rewrite_letter
 from app.services.cover_letter.pdf_service import PDFService
 from app.services.cover_letter.pdf_parser import PDFParser
+from app.services.cover_letter.stored_cv import read_stored_cv
 from app.services.platform.backup_service import BackupService
 from app.services.cover_letter.workflows import CoverLetterWorkflow
 
 from app.api.validation.schemas import (
     CoverLetterRequest,
+    JobMatchRequest,
     RewriteRequest,
 )
 from app.core.config import settings
@@ -51,51 +54,17 @@ async def generate_cover_letter(request: CoverLetterRequest):
         workflow_data = request.model_dump()
         workflow_data["job_id"] = job_id
 
-        # --- Pre-processing for stored CVs to bypass bottleneck ---
-        # If context_text is a JSON string of CVData (which activeCV passes),
-        # we can instantly extract contact info and compress the payload.
-        if workflow_data.get("context_text"):
-            try:
-                cv_dict = json.loads(workflow_data["context_text"])
-                if isinstance(cv_dict, dict) and "contact" in cv_dict:
-                    # 1. Skip LLM extraction by pre-filling contact_info
-                    workflow_data["contact_info"] = cv_dict.get("contact", {})
-
-                    # 2. Compact JSON to Markdown prose to save tokens & improve generation quality
-                    prose = []
-                    if cv_dict.get("summary"):
-                        prose.append(f"Summary: {cv_dict['summary']}\n")
-
-                    if cv_dict.get("experiences"):
-                        prose.append("Experience:")
-                        for exp in cv_dict["experiences"]:
-                            desc = exp.get("description", "").strip()
-                            prose.append(
-                                f"- {exp.get('title', 'Role')} at {exp.get('company', 'Company')} ({exp.get('start_date', '')} to {exp.get('end_date', '')})"
-                            )
-                            if desc:
-                                prose.append(f"  {desc}")
-                        prose.append("")
-
-                    if cv_dict.get("education"):
-                        prose.append("Education:")
-                        for edu in cv_dict["education"]:
-                            prose.append(
-                                f"- {edu.get('degree', '')} in {edu.get('field_of_study', '')} from {edu.get('institution', '')}"
-                            )
-                        prose.append("")
-
-                    if cv_dict.get("skills"):
-                        skills = ", ".join(cv_dict["skills"])
-                        if workflow_data.get("user_skills"):
-                            prose.append(f"Skills: {skills}")
-                        else:
-                            # The prompts have their own field for skills
-                            workflow_data["user_skills"] = skills
-
-                    workflow_data["context_text"] = "\n".join(prose)
-            except Exception:
-                pass  # Not JSON, treat as raw text for normal extraction
+        # A stored CV is structured: skip the LLM extraction and save tokens
+        stored_cv = read_stored_cv(workflow_data.get("context_text"))
+        if stored_cv:
+            workflow_data["contact_info"] = stored_cv.contact
+            workflow_data["context_text"] = stored_cv.text
+            if workflow_data.get("user_skills"):
+                if stored_cv.skills:
+                    workflow_data["context_text"] += f"\nSkills: {stored_cv.skills}"
+            elif stored_cv.skills:
+                # The prompts have their own field for skills
+                workflow_data["user_skills"] = stored_cv.skills
 
         await temporal_client.start_workflow(
             CoverLetterWorkflow.run,
@@ -207,6 +176,23 @@ async def rewrite_cover_letter(request: RewriteRequest):
         raise HTTPException(status_code=422, detail=str(e))
     except Exception:
         raise HTTPException(status_code=502, detail="The text could not be rewritten")
+
+
+@router.post("/job-match", response_model=JobMatchResult)
+async def compare_job_with_cv(request: JobMatchRequest):
+    """List the main job requirements with the matching evidence from the CV."""
+    stored_cv = read_stored_cv(request.context_text)
+    cv_text = (
+        f"{stored_cv.text}\nSkills: {stored_cv.skills}"
+        if stored_cv
+        else request.context_text
+    )
+    try:
+        return await match_job(request.job_description, cv_text)
+    except Exception:
+        raise HTTPException(
+            status_code=502, detail="The job could not be compared with the CV"
+        )
 
 
 @router.get("/cover-letter/alternative/{alt_id}")
