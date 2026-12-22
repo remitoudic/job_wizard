@@ -63,13 +63,15 @@
 					<div class="flex items-center gap-2 grayscale opacity-50">
 						<span class="font-bold text-gray-900 tracking-tight">Vite a Job</span>
 					</div>
-					<p class="text-sm text-[#64748B]">&copy; 2026 Vite a Job. All rights reserved.</p>
+					<p class="text-sm text-[#64748B]">
+						&copy; 2026 Vite a Job. {$_('nav.rights', { default: 'All rights reserved.' })}
+					</p>
 					<div class="flex gap-6">
 						<a href="/privacy" class="text-xs font-semibold text-[#64748B] hover:text-[#0F172A]"
-							>Privacy</a
+							>{$_('nav.privacy', { default: 'Privacy' })}</a
 						>
 						<a href="/terms" class="text-xs font-semibold text-[#64748B] hover:text-[#0F172A]"
-							>Terms</a
+							>{$_('nav.terms', { default: 'Terms' })}</a
 						>
 					</div>
 				</div>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
-	import { _ } from 'svelte-i18n';
+	import { _, locale } from 'svelte-i18n';
 	import { step } from '../stores/wizard';
 	import {
 		parseJobUrl,
@@ -36,7 +36,7 @@
 	function formatDate(isoString: string): string {
 		if (!isoString) return '';
 		const date = new Date(isoString);
-		return date.toLocaleDateString('en-US', {
+		return date.toLocaleDateString($locale || 'en', {
 			year: 'numeric',
 			month: 'short',
 			day: 'numeric'
@@ -493,7 +493,7 @@
 	async function handleParseJob(advance = true) {
 		jobUrl = jobUrl.trim();
 		if (!jobUrl) {
-			error = 'Please enter a job URL';
+			error = $_('main.error_url', { default: 'Please enter a job URL' });
 			return;
 		}
 
@@ -533,7 +533,7 @@
 				step.set(2);
 			}
 		} catch (e: any) {
-			error = e.message || 'Failed to parse job URL';
+			error = e.message || $_('main.error_parse', { default: 'Failed to parse job URL' });
 		} finally {
 			isParsing = false;
 		}
@@ -556,7 +556,7 @@
 					const result = await uploadImage(file);
 					uploadedImageFilename = result.filename;
 				} catch (e: any) {
-					error = 'Failed to upload image';
+					error = $_('main.error_image', { default: 'Failed to upload image' });
 				}
 			} else if (file.type === 'application/pdf') {
 				// Handle PDF context
@@ -569,10 +569,12 @@
 					contextText = result.text;
 					contextFilename = result.filename;
 				} catch (e: any) {
-					error = 'Failed to upload and parse PDF context';
+					error = $_('main.error_pdf_upload', {
+						default: 'Failed to upload and parse PDF context'
+					});
 				}
 			} else {
-				error = 'Please upload an image or PDF file';
+				error = $_('main.error_file_type', { default: 'Please upload an image or PDF file' });
 			}
 		}
 	}
@@ -612,7 +614,7 @@
 			if (!editableCompany) editableCompany = jobData?.company || '';
 			editableName = firstName || surname ? `${firstName} ${surname}`.trim() : userName || '';
 		} catch (e: any) {
-			error = e.message || 'Failed to start generation';
+			error = e.message || $_('main.error_generation', { default: 'Failed to start generation' });
 			isGenerating = false;
 			isLoadingAlternatives = false;
 		}
@@ -918,7 +920,7 @@
 
 	function handleManualSubmit() {
 		if (!manualTitle || !manualCompany || !manualDescription) {
-			error = 'Please fill in all manual fields';
+			error = $_('main.error_fields', { default: 'Please fill in all manual fields' });
 			return;
 		}
 		error = '';
@@ -1004,7 +1006,7 @@
 				} catch (err: any) {
 					console.warn('Failed to save application to history:', err);
 					// Surface error cleanly without blocking PDF generation
-					error = `Cover letter PDF generated, but failed to save application to history: ${err.message || err}`;
+					error = `${$_('main.error_history', { default: 'The PDF is ready, but the application could not be saved to your history:' })} ${err.message || err}`;
 				}
 			}
 
@@ -1035,7 +1037,7 @@
 			// Auto-download
 			handleDownload();
 		} catch (e: any) {
-			error = e.message || 'Failed to generate PDF';
+			error = e.message || $_('main.error_pdf', { default: 'Failed to generate PDF' });
 		} finally {
 			isPdfGenerating = false;
 		}
@@ -1427,7 +1429,9 @@
 									d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
 								/>
 							</svg>
-							Enter details manually
+							{$_('main.enter_details', {
+								default: $_('main.enter_details', { default: 'Enter details manually' })
+							})}
 						</button>
 					</div>
 				{/if}
@@ -1514,28 +1518,38 @@
 								<label
 									for="manual-title"
 									class="block text-xs font-bold uppercase tracking-wider text-[#64748B] mb-2"
-									>{$_('main.job_title', { default: 'Job Title' })}</label
+									>{$_('main.job_title', {
+										default: $_('main.job_title', { default: 'Job Title' })
+									})}</label
 								>
 								<input
 									id="manual-title"
 									type="text"
 									bind:value={manualTitle}
 									class="input text-sm"
-									placeholder="e.g. Senior Software Engineer"
+									placeholder={$_('main.job_title_example', {
+										default: $_('main.job_title_example', {
+											default: 'e.g. Senior Software Engineer'
+										})
+									})}
 								/>
 							</div>
 							<div>
 								<label
 									for="manual-company"
 									class="block text-xs font-bold uppercase tracking-wider text-[#64748B] mb-2"
-									>{$_('main.company_name', { default: 'Company Name' })}</label
+									>{$_('main.company_name', {
+										default: $_('main.company_name', { default: 'Company Name' })
+									})}</label
 								>
 								<input
 									id="manual-company"
 									type="text"
 									bind:value={manualCompany}
 									class="input text-sm"
-									placeholder="e.g. Acme Corp"
+									placeholder={$_('main.company_example', {
+										default: $_('main.company_example', { default: 'e.g. Acme Corp' })
+									})}
 								/>
 							</div>
 						</div>
@@ -1550,7 +1564,11 @@
 								bind:value={manualDescription}
 								rows="8"
 								class="input text-sm resize-none"
-								placeholder="Paste the full job description here..."
+								placeholder={$_('main.job_description_hint', {
+									default: $_('main.job_description_hint', {
+										default: 'Paste the full job description here...'
+									})
+								})}
 							></textarea>
 						</div>
 					{:else if showDuplicateWarning && duplicateCheckResult?.existing_application}
@@ -1576,11 +1594,19 @@
 								</svg>
 								<div>
 									<h3 class="font-bold text-amber-900 text-base leading-snug">
-										You already have an application for this job posting
+										{$_('main.duplicate_title', {
+											default: $_('main.duplicate_title', {
+												default: 'You already have an application for this job posting'
+											})
+										})}
 									</h3>
 									<p class="text-sm text-amber-700 mt-1 leading-normal">
-										The URL you entered matches an existing application in your dashboard. What
-										would you like to do?
+										{$_('main.duplicate_text', {
+											default: $_('main.duplicate_text', {
+												default:
+													'The URL you entered matches an existing application in your dashboard. What would you like to do?'
+											})
+										})}
 									</p>
 								</div>
 							</div>
@@ -1590,7 +1616,11 @@
 								<div class="flex items-center justify-between">
 									<div>
 										<span class="text-xs font-semibold text-slate-500 uppercase tracking-wider"
-											>Existing Application</span
+											>{$_('main.existing_application', {
+												default: $_('main.existing_application', {
+													default: 'Existing Application'
+												})
+											})}</span
 										>
 									</div>
 									<span
@@ -1607,13 +1637,14 @@
 															? 'bg-red-100 text-red-700'
 															: 'bg-gray-100 text-gray-700'}"
 									>
-										{existing.status}
+										{$_(`status.${existing.status}`, { default: existing.status })}
 									</span>
 								</div>
 								<p class="font-bold text-slate-900 leading-tight">{existing.job_title}</p>
 								<p class="text-sm text-slate-500">{existing.company}</p>
 								<p class="text-xs text-slate-400">
-									Created {formatDate(existing.created_at)}
+									{$_('main.created', { default: $_('main.created', { default: 'Created' }) })}
+									{formatDate(existing.created_at)}
 								</p>
 							</div>
 
@@ -1623,13 +1654,15 @@
 									on:click={handleProceedDuplicate}
 									class="bg-[#0369A1] hover:bg-[#0284C7] text-white px-6 py-2.5 rounded-xl font-bold transition-all shadow-lg hover:shadow-xl flex items-center gap-2 text-sm"
 								>
-									Update & Regenerate
+									{$_('main.update_regenerate', {
+										default: $_('main.update_regenerate', { default: 'Update & Regenerate' })
+									})}
 								</button>
 								<button
 									on:click={handleCancelDuplicate}
 									class="px-6 py-2.5 rounded-xl font-semibold border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors text-sm"
 								>
-									Cancel
+									{$_('main.cancel', { default: $_('main.cancel', { default: 'Cancel' }) })}
 								</button>
 							</div>
 						</div>
@@ -1638,7 +1671,9 @@
 							<input
 								type="url"
 								bind:value={jobUrl}
-								placeholder="e.g. https://www.linkedin.com/jobs/view/..."
+								placeholder={$_('main.url_example', {
+									default: 'e.g. https://www.linkedin.com/jobs/view/...'
+								})}
 								class="input pr-12"
 								disabled={isParsing || isCheckingDuplicate}
 							/>
@@ -1750,10 +1785,26 @@
 										on:change={handleLanguageSelect}
 										class="w-full px-4 py-3 rounded-lg border border-[#E2E8F0] bg-white text-[#0F172A] focus:border-[#0369A1] focus:ring-2 focus:ring-[#0369A1]/20 outline-none transition-all text-sm mb-6"
 									>
-										<option value="english">English</option>
-										<option value="german">German</option>
-										<option value="french">French</option>
-										<option value="spanish">Spanish</option>
+										<option value="english"
+											>{$_('main.lang_english', {
+												default: $_('main.lang_english', { default: 'English' })
+											})}</option
+										>
+										<option value="german"
+											>{$_('main.lang_german', {
+												default: $_('main.lang_german', { default: 'German' })
+											})}</option
+										>
+										<option value="french"
+											>{$_('main.lang_french', {
+												default: $_('main.lang_french', { default: 'French' })
+											})}</option
+										>
+										<option value="spanish"
+											>{$_('main.lang_spanish', {
+												default: $_('main.lang_spanish', { default: 'Spanish' })
+											})}</option
+										>
 									</select>
 								</div>
 
@@ -1772,7 +1823,11 @@
 									<textarea
 										id="custom-instructions"
 										bind:value={customInstructions}
-										placeholder="Optional: Enter custom instructions here..."
+										placeholder={$_('main.guidance_hint', {
+											default: $_('main.guidance_hint', {
+												default: 'Optional: Enter custom instructions here...'
+											})
+										})}
 										class="w-full px-4 py-3 rounded-lg border border-[#E2E8F0] focus:border-[#0369A1] focus:ring-2 focus:ring-[#0369A1]/20 outline-none transition-all resize-y min-h-[80px] text-sm"
 									></textarea>
 								</div>
@@ -1818,7 +1873,9 @@
 													d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
 												/>
 											</svg>
-											Choose File
+											{$_('main.choose_file', {
+												default: $_('main.choose_file', { default: 'Choose File' })
+											})}
 										</label>
 										{#if imageFile || contextFilename}
 											<span class="text-sm font-medium text-green-600 flex items-center gap-1">
@@ -1836,7 +1893,10 @@
 														d="M5 13l4 4L19 7"
 													/>
 												</svg>
-												{imageFile ? 'Image' : 'PDF'} Selected
+												{imageFile ? $_('main.image', { default: 'Image' }) : 'PDF'}
+												{$_('main.selected', {
+													default: $_('main.selected', { default: 'Selected' })
+												})}
 											</span>
 										{/if}
 									</div>
@@ -1845,7 +1905,7 @@
 										<div class="mt-4 inline-block p-1 border border-[#E2E8F0] rounded-lg">
 											<img
 												src={imagePreview}
-												alt="Preview"
+												alt={$_('main.preview', { default: 'Preview' })}
 												class="w-24 h-24 object-cover rounded-md"
 											/>
 										</div>
@@ -1910,7 +1970,9 @@
 								disabled={isGenerating}
 								bind:value={editableJobTitle}
 								class="w-full bg-transparent border-none p-0 text-lg font-bold text-[#0F172A] focus:ring-0 outline-none"
-								placeholder="Job Title"
+								placeholder={$_('main.job_title', {
+									default: $_('main.job_title', { default: 'Job Title' })
+								})}
 							/>
 						</div>
 						<div
@@ -1928,7 +1990,9 @@
 								disabled={isGenerating}
 								bind:value={editableCompany}
 								class="w-full bg-transparent border-none p-0 text-lg font-bold text-[#0F172A] focus:ring-0 outline-none"
-								placeholder="Company Name"
+								placeholder={$_('main.company_name', {
+									default: $_('main.company_name', { default: 'Company Name' })
+								})}
 							/>
 						</div>
 					</div>
@@ -1968,7 +2032,11 @@
 								}}
 								rows="10"
 								class="w-full p-3 border border-[#CBD5E1] rounded-md text-sm text-[#334155] leading-relaxed focus:ring-2 focus:ring-[#0284C7] focus:border-transparent outline-none resize-y"
-								placeholder="Edit job description here..."
+								placeholder={$_('main.edit_description_hint', {
+									default: $_('main.edit_description_hint', {
+										default: 'Edit job description here...'
+									})
+								})}
 							></textarea>
 						</div>
 					</details>
@@ -2060,7 +2128,9 @@
 									d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
 								></path>
 							</svg>
-							Crafting Your Letter...
+							{$_('main.crafting', {
+								default: $_('main.crafting', { default: 'Crafting Your Letter...' })
+							})}
 						{:else if coverLetter && isJobDescEdited}
 							<svg
 								xmlns="http://www.w3.org/2000/svg"
@@ -2076,9 +2146,13 @@
 									d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
 								/>
 							</svg>
-							Regenerate Cover Letter
+							{$_('main.regenerate', {
+								default: $_('main.regenerate', { default: 'Regenerate Cover Letter' })
+							})}
 						{:else if coverLetter}
-							Review Draft
+							{$_('main.review_draft', {
+								default: $_('main.review_draft', { default: 'Review Draft' })
+							})}
 						{:else}
 							<svg
 								xmlns="http://www.w3.org/2000/svg"
@@ -2177,7 +2251,9 @@
 							id="settings-btn"
 							on:click={toggleSettings}
 							class="p-2.5 rounded-md hover:bg-[#F1F5F9] transition-colors text-[#64748B] hover:text-[#0369A1] focus:outline-none border border-[#E2E8F0]"
-							title="Letter Settings"
+							title={$_('main.letter_settings', {
+								default: $_('main.letter_settings', { default: 'Letter Settings' })
+							})}
 						>
 							<svg
 								xmlns="http://www.w3.org/2000/svg"
@@ -2201,16 +2277,24 @@
 								class="absolute right-0 mt-3 w-72 rounded-lg shadow-xl bg-white ring-1 ring-[#0F172A] ring-opacity-5 z-50 p-6 animate-in fade-in zoom-in-95"
 								transition:fade
 							>
-								<h3 class="text-sm font-bold text-[#0F172A] mb-4">Letter Preferences</h3>
+								<h3 class="text-sm font-bold text-[#0F172A] mb-4">
+									{$_('main.letter_preferences', {
+										default: $_('main.letter_preferences', { default: 'Letter Preferences' })
+									})}
+								</h3>
 
 								<div class="space-y-4">
 									<div>
 										<span
 											class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2"
-											>Language &amp; Format</span
+											>{$_('main.language_format', {
+												default: $_('main.language_format', { default: 'Language & Format' })
+											})}</span
 										>
 										<p class="text-[11px] text-[#94A3B8] mb-3 leading-relaxed">
-											Sets the AI writing language and PDF formatting standard.
+											{$_('main.language_format_desc', {
+												default: 'Sets the language of the letter and the PDF format.'
+											})}
 										</p>
 										<div class="flex flex-col gap-2">
 											<button
@@ -2229,7 +2313,11 @@
 												<div class="flex-1 min-w-0">
 													<div class="text-sm font-semibold leading-tight">British English</div>
 													<div class="text-[11px] text-[#64748B] mt-0.5">
-														Standard business format
+														{$_('main.british_desc', {
+															default: $_('main.british_desc', {
+																default: 'Standard business format'
+															})
+														})}
 													</div>
 												</div>
 												{#if selectedFormat === 'british'}
@@ -2348,14 +2436,14 @@
 											invalidatePdf();
 										}}
 										class="p-1 text-green-600 hover:bg-green-50 rounded"
-										title="Save"
+										title={$_('main.save', { default: $_('main.save', { default: 'Save' }) })}
 									>
 										✓
 									</button>
 									<button
 										on:click={() => (isEditingName = false)}
 										class="p-1 text-red-500 hover:bg-red-50 rounded"
-										title="Cancel"
+										title={$_('main.cancel', { default: $_('main.cancel', { default: 'Cancel' }) })}
 									>
 										✕
 									</button>
@@ -2366,7 +2454,9 @@
 									<button
 										on:click={() => (isEditingName = true)}
 										class="absolute right-0 top-0.5 p-1 text-gray-400 hover:text-primary-600 opacity-0 group-hover:opacity-100 transition-opacity"
-										title="Edit Name"
+										title={$_('main.edit_name', {
+											default: $_('main.edit_name', { default: 'Edit Name' })
+										})}
 									>
 										<svg
 											xmlns="http://www.w3.org/2000/svg"
@@ -2392,7 +2482,11 @@
 							{:else if address}
 								{address}
 							{:else}
-								<span class="text-gray-400 italic text-sm">[Address not set]</span>
+								<span class="text-gray-400 italic text-sm"
+									>{$_('main.address_missing', {
+										default: $_('main.address_missing', { default: '[Address not set]' })
+									})}</span
+								>
 							{/if}
 						</div>
 
@@ -2402,7 +2496,11 @@
 							{#if email && phone}<span> | </span>{/if}
 							{#if phone}<span>{phone}</span>{/if}
 							{#if !email && !phone}
-								<span class="text-gray-400 italic text-sm">[Contact info not set]</span>
+								<span class="text-gray-400 italic text-sm"
+									>{$_('main.contact_missing', {
+										default: $_('main.contact_missing', { default: '[Contact info not set]' })
+									})}</span
+								>
 							{/if}
 						</div>
 
@@ -2435,7 +2533,9 @@
 										<button
 											on:click={() => (isEditingDate = true)}
 											class="absolute -left-2 top-0 p-1 text-gray-400 hover:text-primary-600 opacity-0 group-hover:opacity-100 transition-opacity"
-											title="Edit Date"
+											title={$_('main.edit_date', {
+												default: $_('main.edit_date', { default: 'Edit Date' })
+											})}
 										>
 											<svg
 												xmlns="http://www.w3.org/2000/svg"
@@ -2498,7 +2598,9 @@
 										<button
 											on:click={() => (isEditingDate = true)}
 											class="absolute -left-2 top-0 p-1 text-gray-400 hover:text-primary-600 opacity-0 group-hover:opacity-100 transition-opacity"
-											title="Edit Date"
+											title={$_('main.edit_date', {
+												default: $_('main.edit_date', { default: 'Edit Date' })
+											})}
 										>
 											<svg
 												xmlns="http://www.w3.org/2000/svg"
@@ -2552,7 +2654,9 @@
 										<button
 											on:click={() => (isEditingDate = true)}
 											class="absolute -left-2 top-0 p-1 text-gray-400 hover:text-primary-600 opacity-0 group-hover:opacity-100 transition-opacity"
-											title="Edit Date"
+											title={$_('main.edit_date', {
+												default: $_('main.edit_date', { default: 'Edit Date' })
+											})}
 										>
 											<svg
 												xmlns="http://www.w3.org/2000/svg"
@@ -2605,7 +2709,9 @@
 									<button
 										on:click={() => (isEditingSubject = true)}
 										class="absolute right-0 top-0 p-1 text-gray-400 hover:text-primary-600 opacity-0 group-hover:opacity-100 transition-opacity"
-										title="Edit Subject"
+										title={$_('main.edit_subject', {
+											default: $_('main.edit_subject', { default: 'Edit Subject' })
+										})}
 									>
 										<svg
 											xmlns="http://www.w3.org/2000/svg"
@@ -2652,10 +2758,12 @@
 									on:click={cancelEdit}
 									class="px-4 py-2 text-sm font-semibold text-[#64748B] hover:text-[#0F172A]"
 								>
-									Discard
+									{$_('main.discard', { default: $_('main.discard', { default: 'Discard' }) })}
 								</button>
 								<button on:click={saveEdit} class="btn btn-primary text-sm px-8">
-									Save Changes
+									{$_('main.save_changes', {
+										default: $_('main.save_changes', { default: 'Save Changes' })
+									})}
 								</button>
 							</div>
 						{:else}
@@ -2663,7 +2771,9 @@
 								<button
 									on:click={startEditing}
 									class="absolute -top-6 -right-6 p-2.5 bg-white rounded-full shadow-lg border border-[#E2E8F0] text-[#64748B] hover:text-[#0369A1] opacity-0 group-hover:opacity-100 transition-all duration-200"
-									title="Edit Letter Content"
+									title={$_('main.edit_letter', {
+										default: $_('main.edit_letter', { default: 'Edit Letter Content' })
+									})}
 								>
 									<svg
 										xmlns="http://www.w3.org/2000/svg"
@@ -2717,7 +2827,11 @@
 										/>
 									</svg>
 								</div>
-								<h3 class="text-base font-bold text-[#0F172A]">Edit PDF Header Information</h3>
+								<h3 class="text-base font-bold text-[#0F172A]">
+									{$_('main.edit_pdf_header', {
+										default: $_('main.edit_pdf_header', { default: 'Edit PDF Header Information' })
+									})}
+								</h3>
 							</div>
 							<svg
 								xmlns="http://www.w3.org/2000/svg"
@@ -2740,7 +2854,9 @@
 									<label
 										for="header-jobtitle"
 										class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2"
-										>Job Title</label
+										>{$_('main.job_title', {
+											default: $_('main.job_title', { default: 'Job Title' })
+										})}</label
 									>
 									<input
 										id="header-jobtitle"
@@ -2757,7 +2873,9 @@
 									<label
 										for="header-company"
 										class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2"
-										>Company Name</label
+										>{$_('main.company_name', {
+											default: $_('main.company_name', { default: 'Company Name' })
+										})}</label
 									>
 									<input
 										id="header-company"
@@ -2777,7 +2895,9 @@
 									<label
 										for="header-firstname"
 										class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2"
-										>First Name</label
+										>{$_('main.first_name', {
+											default: $_('main.first_name', { default: 'First Name' })
+										})}</label
 									>
 									<input
 										id="header-firstname"
@@ -2795,7 +2915,9 @@
 									<label
 										for="header-surname"
 										class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2"
-										>Family Name</label
+										>{$_('main.family_name', {
+											default: $_('main.family_name', { default: 'Family Name' })
+										})}</label
 									>
 									<input
 										id="header-surname"
@@ -2816,7 +2938,9 @@
 									<label
 										for="header-street"
 										class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2"
-										>Street Address</label
+										>{$_('main.street', {
+											default: $_('main.street', { default: 'Street Address' })
+										})}</label
 									>
 									<input
 										id="header-street"
@@ -2831,7 +2955,9 @@
 									<label
 										for="header-postcode"
 										class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2"
-										>Postcode</label
+										>{$_('main.postcode', {
+											default: $_('main.postcode', { default: 'Postcode' })
+										})}</label
 									>
 									<input
 										id="header-postcode"
@@ -2846,7 +2972,9 @@
 									<label
 										for="header-city"
 										class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2"
-										>City & Country</label
+										>{$_('main.city_country', {
+											default: $_('main.city_country', { default: 'City & Country' })
+										})}</label
 									>
 									<div class="flex gap-2">
 										<input
@@ -2855,16 +2983,22 @@
 											bind:value={addressCity}
 											on:input={invalidatePdf}
 											class="input flex-1"
-											placeholder="City"
+											placeholder={$_('main.city', {
+												default: $_('main.city', { default: 'City' })
+											})}
 											disabled={isPdfGenerating}
 										/>
 										<input
-											aria-label="Country"
+											aria-label={$_('main.country', {
+												default: $_('main.country', { default: 'Country' })
+											})}
 											type="text"
 											bind:value={addressCountry}
 											on:input={invalidatePdf}
 											class="input flex-1"
-											placeholder="Country"
+											placeholder={$_('main.country', {
+												default: $_('main.country', { default: 'Country' })
+											})}
 											disabled={isPdfGenerating}
 										/>
 									</div>
@@ -2876,7 +3010,9 @@
 									<label
 										for="header-email"
 										class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2"
-										>Email Address</label
+										>{$_('main.email', {
+											default: $_('main.email', { default: 'Email Address' })
+										})}</label
 									>
 									<input
 										id="header-email"
@@ -2891,7 +3027,9 @@
 									<label
 										for="header-phone"
 										class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-2"
-										>Phone Number</label
+										>{$_('main.phone', {
+											default: $_('main.phone', { default: 'Phone Number' })
+										})}</label
 									>
 									<input
 										id="header-phone"
@@ -3002,7 +3140,9 @@
 										d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
 									></path>
 								</svg>
-								Preparing PDF...
+								{$_('main.preparing_pdf', {
+									default: $_('main.preparing_pdf', { default: 'Preparing PDF...' })
+								})}
 							{:else}
 								<svg
 									xmlns="http://www.w3.org/2000/svg"
@@ -3018,7 +3158,9 @@
 										d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
 									/>
 								</svg>
-								Download as PDF
+								{$_('main.download_as_pdf', {
+									default: $_('main.download_as_pdf', { default: 'Download as PDF' })
+								})}
 							{/if}
 						</button>
 					{:else}
@@ -3043,9 +3185,18 @@
 									/>
 								</svg>
 							</div>
-							<h3 class="text-xl font-bold text-[#0F172A] mb-2">Ready for Submission</h3>
+							<h3 class="text-xl font-bold text-[#0F172A] mb-2">
+								{$_('main.ready', {
+									default: $_('main.ready', { default: 'Ready for Submission' })
+								})}
+							</h3>
 							<p class="text-[#334155] text-sm mb-6 max-w-xs mx-auto">
-								Your personalized cover letter has been generated and is ready for download.
+								{$_('main.ready_desc', {
+									default: $_('main.ready_desc', {
+										default:
+											'Your personalized cover letter has been generated and is ready for download.'
+									})
+								})}
 							</p>
 
 							<div class="flex flex-col gap-3">
@@ -3067,20 +3218,26 @@
 											d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
 										/>
 									</svg>
-									Download PDF
+									{$_('main.download_pdf', {
+										default: $_('main.download_pdf', { default: 'Download PDF' })
+									})}
 								</button>
 								<button
 									on:click={startOver}
 									class="text-[#64748B] hover:text-[#0F172A] text-sm font-semibold py-2"
 								>
-									Start Over
+									{$_('main.start_over', {
+										default: $_('main.start_over', { default: 'Start Over' })
+									})}
 								</button>
 							</div>
 						</div>
 					{/if}
 
 					{#if !downloaded}
-						<button on:click={startOver} class="btn btn-secondary w-full py-4"> Start Over </button>
+						<button on:click={startOver} class="btn btn-secondary w-full py-4">
+							{$_('main.start_over', { default: $_('main.start_over', { default: 'Start Over' }) })}
+						</button>
 					{/if}
 				</div>
 			</div>

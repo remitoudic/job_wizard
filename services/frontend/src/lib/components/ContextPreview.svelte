@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { createEventDispatcher } from 'svelte';
+	import { _ } from 'svelte-i18n';
 
 	export let activeCVName: string | null = null;
 	export let contextSnippet: string | null = null;
@@ -13,14 +14,14 @@
 	<div class="flex items-center justify-between">
 		<div class="flex items-center gap-2">
 			<span class="text-xs font-bold uppercase tracking-wider text-[#64748B]">
-				Source of Truth
+				{$_('main.source_of_truth', { default: 'Your information' })}
 			</span>
 			{#if activeCVName}
 				<div
 					class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-100 text-[10px] font-bold text-emerald-600 uppercase tracking-tight antialiased"
 				>
 					<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-					Ready
+					{$_('main.cv_ready', { default: $_('main.cv_ready', { default: 'Ready' }) })}
 				</div>
 			{/if}
 		</div>
@@ -30,7 +31,9 @@
 				on:click={() => (showSnippet = !showSnippet)}
 				class="text-[10px] font-bold uppercase tracking-widest text-[#0369A1] hover:text-[#075985] transition-colors focus:outline-none"
 			>
-				{showSnippet ? 'Hide' : 'View'} Context
+				{showSnippet
+					? $_('main.hide_context', { default: 'Hide information' })
+					: $_('main.show_context', { default: 'Show information' })}
 			</button>
 		{/if}
 	</div>
@@ -62,14 +65,18 @@
 					<div class="text-xs font-semibold text-[#0F172A] truncate">
 						{activeCVName}
 					</div>
-					<div class="text-[10px] text-[#64748B]">Active User CV • Linked to Profile</div>
+					<div class="text-[10px] text-[#64748B]">
+						{$_('main.active_cv', { default: 'Active CV from your profile' })}
+					</div>
 				</div>
 			</div>
 
 			<a
 				href="/profile"
 				class="opacity-0 group-hover:opacity-100 p-1.5 rounded-md hover:bg-[#F1F5F9] text-[#64748B] transition-all"
-				title="Manage CVs in Profile"
+				title={$_('main.manage_cvs', {
+					default: $_('main.manage_cvs', { default: 'Manage CVs in Profile' })
+				})}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -95,7 +102,13 @@
 		</div>
 	{:else if !isAuthenticated}
 		<div class="p-3 rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC] text-center">
-			<p class="text-[10px] text-[#64748B]">Log in to automatically use your stored CV data.</p>
+			<p class="text-[10px] text-[#64748B]">
+				{$_('main.login_for_cv', {
+					default: $_('main.login_for_cv', {
+						default: 'Log in to automatically use your stored CV data.'
+					})
+				})}
+			</p>
 		</div>
 	{/if}
 
@@ -104,7 +117,7 @@
 			<div class="p-4 rounded-lg bg-[#0F172A] border border-slate-800 shadow-inner overflow-hidden">
 				<div class="flex items-center justify-between mb-2">
 					<span class="text-[9px] font-mono uppercase tracking-widest text-slate-500"
-						>LLM Data Stream (Preview)</span
+						>{$_('main.cv_data_preview', { default: 'Information used (preview)' })}</span
 					>
 				</div>
 				<div class="max-h-[120px] overflow-y-auto pr-2 custom-scrollbar">
