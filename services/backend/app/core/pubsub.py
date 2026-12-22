@@ -190,6 +190,9 @@ class PubSubManager:
 
     def _serialize_notify_payload(self, payload: Dict[str, Any]) -> str:
         """Shrink payload to fit Postgres NOTIFY's ~8KB limit."""
+        # Connected pages already have the primary letter. It is only needed when the
+        # stored status is replayed.
+        payload = {k: v for k, v in payload.items() if k != "primary"}
         serialized = json.dumps(payload)
         if len(serialized.encode("utf-8")) <= 7500:
             return serialized

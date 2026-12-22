@@ -69,7 +69,10 @@
 		"confirm_start_over": "Start over? Your letter and all changes will be deleted.",
 		"draft_found": "You have an unfinished letter:",
 		"draft_restore": "Continue",
-		"draft_discard": "Delete draft"
+		"draft_discard": "Delete draft",
+		"connection_lost": "Connection lost. Your letter may still be finished in the meantime.",
+		"reconnecting": "Connection interrupted. Reconnecting...",
+		"retry": "Retry"
 	},
 	"login": {
 		"welcome_back": "Welcome Back",

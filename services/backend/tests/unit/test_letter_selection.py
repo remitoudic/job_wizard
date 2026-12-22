@@ -5,6 +5,7 @@ The best letter becomes the primary one, not the first to arrive.
 """
 
 import asyncio
+import json
 import logging
 import time
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -12,6 +13,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.core.config import settings
+from app.core.pubsub import PubSubManager
 from app.services.cover_letter.letter_judge import LetterScore
 from app.services.cover_letter.letter_selection import Candidate, select_letter
 from app.services.cover_letter.llm_service import LLMService
@@ -175,6 +177,11 @@ async def test_letters_after_the_window_become_alternatives():
     assert seconds < 0.5
     assert [e["status"] for e in events][-2:] == ["partial", "completed"]
     assert events[-1]["source"] == "Nvidia (nvidia-1)"
+    # A page that reconnects only gets the last event, so it must hold the choice
+    primary = events[-1]["primary"]
+    assert primary["source"] == "Groq (groq-1)"
+    assert primary["text"] == events[-2]["text"]
+    assert primary["alternative_id"] == events[-2]["alternative_id"]
 
 
 @pytest.mark.asyncio
@@ -198,3 +205,11 @@ async def test_logs_contain_scores_but_no_letter_text(caplog):
     assert "'score': 25" in caplog.text
     assert "(judge)" in caplog.text
     assert "reconciliation" not in caplog.text
+
+
+def test_live_notification_leaves_out_the_primary_letter():
+    payload = {"job_id": "j", "status": "completed", "text": "B" * 3000}
+    sent = PubSubManager()._serialize_notify_payload(
+        {**payload, "primary": {"text": "A" * 6000}}
+    )
+    assert json.loads(sent) == payload
