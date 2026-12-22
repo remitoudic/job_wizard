@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 import time
 import uuid
 from typing import Any, Dict, Optional
@@ -15,6 +16,38 @@ from app.services.platform.llm_provider_service import (
     classify_provider_error,
     llm_provider_service,
 )
+
+# Sign-off phrases (English, German, French, Spanish) that start a signature block.
+_SIGN_OFFS = (
+    r"(?:yours\s+)?(?:very\s+)?sincerely(?:\s+yours)?",
+    r"yours\s+(?:faithfully|truly)",
+    r"respectfully(?:\s+yours)?",
+    r"(?:with\s+)?(?:best|kind|kindest|warm)\s+regards",
+    r"mit\s+(?:freundlichen|besten|herzlichen)\s+gr(?:ü|ue)(?:ß|ss)en",
+    r"(?:freundliche|beste|herzliche|viele)\s+gr(?:ü|ue)(?:ß|ss)e",
+    r"(?:bien\s+)?cordialement",
+    r"bien\s+à\s+vous",
+    r"(?:sincères\s+salutations|salutations\s+distinguées)",
+    r"(?:muy\s+)?atentamente",
+    r"cordialmente",
+    r"(?:un\s+)?cordial\s+saludo",
+    r"suyo\s+sinceramente",
+)
+
+# A sign-off line holds the phrase and, at most, a name. The name part is
+# case-sensitive so that prose such as "Sincerely believing in ..." is kept.
+_SIGN_OFF_LINE = re.compile(
+    rf"^(?i:{'|'.join(_SIGN_OFFS)})[\s,;.:!]*"
+    r"(?:(?:aus|von|van|der|den|de|du|del|da|di|la)\s+|[\[A-ZÀ-ÖØ-Þ]\S*\s*){0,6}$"
+)
+
+# French letters close with a full sentence that takes the place of a sign-off.
+_FRENCH_CLOSING_LINE = re.compile(
+    r"^(?:je\s+vous\s+prie\s+d'agréer|veuillez\s+agréer)\b", re.IGNORECASE
+)
+
+# A signature is only looked for in the last few non-empty lines of a letter.
+_SIGNATURE_WINDOW = 8
 
 
 class LLMService:
@@ -59,8 +92,6 @@ class LLMService:
         and signatures that the model might have hallucinated.
         Also sanitizes Unicode characters that cause rendering issues in PDFs.
         """
-        import re
-
         # --- Phase 0: Sanitize problematic Unicode characters ---
         # LLMs frequently emit special hyphens, smart quotes, and zero-width
         # characters that ReportLab's built-in fonts can't render (black boxes).
@@ -100,19 +131,16 @@ class LLMService:
             lines = lines[start_index:]
 
         # 2. Strip Footer/Signature
-        joined_text = "\n".join(lines).strip()
+        # Only a sign-off on its own line near the end counts as a signature, so
+        # "I sincerely believe ..." inside a paragraph never truncates the letter.
+        content_indexes = [i for i, line in enumerate(lines) if line.strip()]
+        for i in content_indexes[-_SIGNATURE_WINDOW:]:
+            line_str = lines[i].strip()
+            if _SIGN_OFF_LINE.match(line_str) or _FRENCH_CLOSING_LINE.match(line_str):
+                lines = lines[:i]
+                break
 
-        # Regex to find signature block and removing it
-        # Includes English, German, French, and Spanish variants
-        sig_pattern = re.compile(
-            r"(Sincerely|Best regards|Yours truly|Respectfully|Kind regards|Mit freundlichen Grüßen|Beste Grüße|Herzliche Grüße|Viele Grüße|Cordialement|Bien à vous|Sincères salutations|Je vous prie d'agréer|Atentamente|Cordialmente|Un cordial saludo|Suyo sinceramente)[\s,]*[\s\S]*$",
-            re.IGNORECASE,
-        )
-        match = sig_pattern.search(joined_text)
-        if match:
-            joined_text = joined_text[: match.start()].strip()
-
-        return joined_text
+        return "\n".join(lines).strip()
 
     async def extract_contact_info(self, text: str) -> Dict[str, Any]:
         """
