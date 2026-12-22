@@ -65,7 +65,11 @@
 		"ai_engine_progression": "Progression de l'IA",
 		"your_cover_letter": "Votre lettre de motivation",
 		"unverified_facts": "Veuillez vérifier ces informations. Elles ne figurent ni dans votre CV ni dans l'offre :",
-		"review_edit_download": "Révisez, modifiez et téléchargez votre brouillon personnalisé."
+		"review_edit_download": "Révisez, modifiez et téléchargez votre brouillon personnalisé.",
+		"confirm_start_over": "Recommencer ? Votre lettre et toutes vos modifications seront supprimées.",
+		"draft_found": "Vous avez une lettre inachevée :",
+		"draft_restore": "Continuer",
+		"draft_discard": "Supprimer le brouillon"
 	},
 	"login": {
 		"welcome_back": "Ravi de vous revoir",

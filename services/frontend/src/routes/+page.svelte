@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import { _ } from 'svelte-i18n';
 	import { step } from '../stores/wizard';
@@ -19,6 +19,7 @@
 	import SEO from '$lib/components/SEO.svelte';
 	import ContextPreview from '$lib/components/ContextPreview.svelte';
 	import { generateCoverLetterFilename } from '$lib/pdfUtils';
+	import { clearDraft, loadDraft, saveDraft } from '$lib/draft';
 	import { editVersion, personalise, type LetterVersion } from '$lib/letterVersions';
 	let jobUrl = '';
 	let userName = '';
@@ -170,6 +171,7 @@
 	// Race Mode
 	let alternativeId = '';
 	let source = '';
+	let eventSource: EventSource | null = null;
 
 	// Edit Mode - Body
 	let isEditing = false;
@@ -351,6 +353,135 @@
 		source = version.source;
 	}
 
+	// --- Draft: survives a refresh, but not a logout or "Start Over" ---
+	const ANONYMOUS = 'anonymous';
+	let isMounted = false;
+	let draftOwner = '';
+	let availableDraft: any = null;
+
+	$: if (isMounted) setDraftOwner($auth.user ? `user-${$auth.user.id}` : ANONYMOUS);
+
+	function setDraftOwner(owner: string) {
+		if (owner === draftOwner) return;
+		const isLogout = owner === ANONYMOUS && draftOwner !== '';
+		draftOwner = owner;
+		if (isLogout) {
+			// The letter belongs to the account that has just logged out
+			reset();
+			hasAutoFilled = false;
+		} else if (!jobData) {
+			availableDraft = loadDraft(owner);
+		}
+	}
+
+	// The CV text and photo are left out on purpose, so less personal data is stored
+	$: if (draftOwner && jobData) {
+		availableDraft = null;
+		saveDraft(draftOwner, {
+			jobUrl,
+			jobData,
+			isManualInput,
+			manualTitle,
+			manualCompany,
+			manualDescription,
+			customInstructions,
+			userName,
+			firstName,
+			surname,
+			email,
+			phone,
+			linkedin,
+			website,
+			address,
+			addressStreet,
+			addressPostcode,
+			addressCity,
+			addressCountry,
+			coverLetter,
+			originalCoverLetter,
+			allCoverLetters,
+			currentVersionIndex,
+			isEditing,
+			tempCoverLetter,
+			editableName,
+			editableDate,
+			editableSubject,
+			editableJobTitle,
+			editableCompany,
+			editableJobDescription,
+			lastGeneratedJobDescription,
+			isDateManuallyEdited,
+			isSubjectManuallyEdited,
+			selectedFormat
+		});
+	}
+
+	async function restoreDraft() {
+		const draft = availableDraft;
+		availableDraft = null;
+		jobUrl = draft.jobUrl;
+		// Let the language detection for the URL run before the saved language is set
+		await tick();
+		({
+			jobUrl,
+			jobData,
+			isManualInput,
+			manualTitle,
+			manualCompany,
+			manualDescription,
+			customInstructions,
+			userName,
+			firstName,
+			surname,
+			email,
+			phone,
+			linkedin,
+			website,
+			address,
+			addressStreet,
+			addressPostcode,
+			addressCity,
+			addressCountry,
+			coverLetter,
+			originalCoverLetter,
+			allCoverLetters,
+			currentVersionIndex,
+			isEditing,
+			tempCoverLetter,
+			editableName,
+			editableDate,
+			editableSubject,
+			editableJobTitle,
+			editableCompany,
+			editableJobDescription,
+			lastGeneratedJobDescription,
+			isDateManuallyEdited,
+			isSubjectManuallyEdited,
+			selectedFormat
+		} = draft);
+		source = allCoverLetters[currentVersionIndex]?.source || '';
+		step.set(coverLetter ? 3 : 2);
+	}
+
+	function discardDraft() {
+		availableDraft = null;
+		clearDraft();
+	}
+
+	function startOver() {
+		if (
+			coverLetter &&
+			!confirm(
+				$_('main.confirm_start_over', {
+					default: 'Start over? Your letter and all changes will be deleted.'
+				})
+			)
+		) {
+			return;
+		}
+		reset();
+	}
+
 	async function handleParseJob(advance = true) {
 		jobUrl = jobUrl.trim();
 		if (!jobUrl) {
@@ -465,9 +596,12 @@
 			if (!job_id) throw new Error('No job ID received from server');
 
 			// Open SSE connection
-			const eventSource = new EventSource(`${API_URL}/api/events/${job_id}`);
+			eventSource?.close();
+			const events = new EventSource(`${API_URL}/api/events/${job_id}`);
 
-			eventSource.onmessage = (event) => {
+			eventSource = events;
+
+			events.onmessage = (event) => {
 				const data = JSON.parse(event.data);
 
 				let msg = data.message;
@@ -667,7 +801,7 @@
 					lastGeneratedJobDescription =
 						editableJobDescription ||
 						(jobData ? jobData.full_description || jobData.description : '');
-					eventSource.close();
+					events.close();
 				}
 
 				// Handle Error
@@ -675,11 +809,11 @@
 					error = data.message;
 					isGenerating = false;
 					isLoadingAlternatives = false;
-					eventSource.close();
+					events.close();
 				}
 			};
 
-			eventSource.onerror = (e) => {
+			events.onerror = (e) => {
 				console.error('SSE Connection Error', e);
 				// We don't necessarily want to show error to user immediately
 				// as SSE auto-reconnects, but if we are still generating and it fails...
@@ -697,10 +831,13 @@
 	}
 
 	async function loadAlternatives() {
-		if (!alternativeId) return;
+		const requestedId = alternativeId;
+		if (!requestedId) return;
 
 		try {
-			const altResult = await getAlternativeCoverLetter(alternativeId);
+			const altResult = await getAlternativeCoverLetter(requestedId);
+			// The user has started over in the meantime
+			if (requestedId !== alternativeId) return;
 
 			if (altResult) {
 				let newAlternatives = [];
@@ -950,6 +1087,23 @@
 	}
 
 	function reset() {
+		clearDraft();
+		eventSource?.close();
+		eventSource = null;
+		alternativeId = '';
+		allCoverLetters = [];
+		currentVersionIndex = 0;
+		generationProgress = [];
+		isLoadingAlternatives = false;
+		originalCoverLetter = '';
+		tempCoverLetter = '';
+		source = '';
+		website = '';
+		address = '';
+		addressStreet = '';
+		addressPostcode = '';
+		addressCity = '';
+		addressCountry = '';
 		jobUrl = '';
 		userName = '';
 		imageFile = null;
@@ -1065,7 +1219,11 @@
 			}
 		};
 		document.addEventListener('click', handleClickOutside);
-		return () => document.removeEventListener('click', handleClickOutside);
+		isMounted = true;
+		return () => {
+			document.removeEventListener('click', handleClickOutside);
+			eventSource?.close();
+		};
 	});
 </script>
 
@@ -1151,6 +1309,33 @@
 		</div>
 
 		<!-- Error Message -->
+		{#if availableDraft}
+			<div
+				role="status"
+				class="mb-8 p-4 rounded-md border border-sky-200 bg-sky-50 text-sm text-[#0F172A] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+			>
+				<span>
+					{$_('main.draft_found', { default: 'You have an unfinished letter:' })}
+					<strong>
+						{[
+							availableDraft.editableJobTitle || availableDraft.jobData?.title,
+							availableDraft.editableCompany || availableDraft.jobData?.company
+						]
+							.filter(Boolean)
+							.join(', ')}
+					</strong>
+				</span>
+				<span class="flex gap-4 shrink-0">
+					<button on:click={discardDraft} class="font-semibold text-[#64748B] hover:text-[#0F172A]">
+						{$_('main.draft_discard', { default: 'Delete draft' })}
+					</button>
+					<button on:click={restoreDraft} class="btn btn-primary text-sm py-2 px-5">
+						{$_('main.draft_restore', { default: 'Continue' })}
+					</button>
+				</span>
+			</div>
+		{/if}
+
 		{#if error}
 			<div
 				class="mb-8 p-4 bg-red-50 border border-red-100 text-red-700 rounded-md text-sm flex flex-col gap-4"
@@ -2839,7 +3024,7 @@
 									Download PDF
 								</button>
 								<button
-									on:click={reset}
+									on:click={startOver}
 									class="text-[#64748B] hover:text-[#0F172A] text-sm font-semibold py-2"
 								>
 									Start Over
@@ -2849,7 +3034,7 @@
 					{/if}
 
 					{#if !downloaded}
-						<button on:click={reset} class="btn btn-secondary w-full py-4"> Start Over </button>
+						<button on:click={startOver} class="btn btn-secondary w-full py-4"> Start Over </button>
 					{/if}
 				</div>
 			</div>

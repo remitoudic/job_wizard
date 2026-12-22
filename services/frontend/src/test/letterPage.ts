@@ -45,6 +45,7 @@ export async function startGeneration(): Promise<FakeEventSource> {
 		status: 'completed',
 		alternatives: [crewLetter]
 	} as any);
+	localStorage.clear();
 	step.set(1);
 	render(Page, { props: { data: {} } } as any);
 	await fireEvent.input(screen.getByPlaceholderText(/linkedin\.com\/jobs/i), {

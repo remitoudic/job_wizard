@@ -1,5 +1,6 @@
 import { writable } from 'svelte/store';
 import { browser } from '$app/environment';
+import { clearDraft } from '$lib/draft';
 
 export interface User {
 	id?: number;
@@ -47,6 +48,7 @@ const createAuthStore = () => {
 			set({ user, token, isAuthenticated: true });
 		},
 		logout: async () => {
+			clearDraft();
 			// Call backend logout to clear cookie
 			try {
 				const apiUrl = import.meta.env.VITE_API_URL || '';
