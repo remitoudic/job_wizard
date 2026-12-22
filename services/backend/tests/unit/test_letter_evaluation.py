@@ -31,6 +31,12 @@ def test_cases_can_be_filtered_by_language():
     assert len(evaluation.load_cases(["german"])) == 5
 
 
+def _example_case():
+    """A case whose CV supports every fact in the English example letter."""
+    case = evaluation.load_cases(["english"])[0]
+    return {**case, "company": "TechFlow", "cv": STYLES["english"].example}
+
+
 def _writer(text, finish_reason="stop"):
     result = MagicMock(output=text)
     result.response.finish_reason = finish_reason
@@ -40,7 +46,7 @@ def _writer(text, finish_reason="stop"):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("reason, issues", [("stop", []), ("length", ["incomplete"])])
 async def test_evaluate_case_reports_checks_without_letter_text(reason, issues):
-    case = {**evaluation.load_cases(["english"])[0], "company": "TechFlow"}
+    case = _example_case()
     example = STYLES["english"].example
     with patch.object(
         evaluation, "create_writing_agent", return_value=_writer(example, reason)
@@ -52,7 +58,7 @@ async def test_evaluate_case_reports_checks_without_letter_text(reason, issues):
 
 @pytest.mark.asyncio
 async def test_evaluate_case_survives_model_and_judge_errors():
-    case = {**evaluation.load_cases(["english"])[0], "company": "TechFlow"}
+    case = _example_case()
     broken = MagicMock(run=AsyncMock(side_effect=TimeoutError()))
     with patch.object(evaluation, "create_writing_agent", return_value=broken):
         row = await evaluation.evaluate_case(case, CONFIG, judge=None)
@@ -65,6 +71,29 @@ async def test_evaluate_case_survives_model_and_judge_errors():
     ):
         row = await evaluation.evaluate_case(case, CONFIG, judge=CONFIG)
     assert row["judge_error"] == "ValueError"
+    assert row["issues"] == []
+
+
+@pytest.mark.asyncio
+async def test_evaluation_can_use_a_brief_and_correct_facts():
+    case = _example_case()
+    good = case["cv"]
+    writer = MagicMock()
+    writer.run = AsyncMock(
+        side_effect=[
+            MagicMock(output=good.replace("40%", "85%")),
+            MagicMock(output=good),
+        ]
+    )
+    with (
+        patch.object(evaluation, "create_writing_agent", return_value=writer),
+        patch.object(
+            evaluation, "create_job_brief", AsyncMock(side_effect=ValueError())
+        ) as create_brief,
+    ):
+        row = await evaluation.evaluate_case(case, CONFIG, None, True, True)
+    create_brief.assert_awaited_once()
+    assert row["brief_error"] == "ValueError"
     assert row["issues"] == []
 
 
@@ -96,7 +125,9 @@ async def test_judge_returns_one_score_per_letter_in_order(numbers, valid):
     scores = [MagicMock(letter=n, relevance=n) for n in numbers]
     agent = MagicMock()
     agent.run = AsyncMock(return_value=MagicMock(output=MagicMock(scores=scores)))
-    with patch("app.services.cover_letter.letter_judge.Agent", return_value=agent):
+    with patch(
+        "app.services.cover_letter.letter_judge.create_json_agent", return_value=agent
+    ):
         if not valid:
             with pytest.raises(ValueError):
                 await judge_letters(["A", "B"], "job", "cv", CONFIG)

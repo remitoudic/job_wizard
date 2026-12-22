@@ -3,15 +3,8 @@
 from typing import Any, Dict, List
 
 from pydantic import BaseModel, Field
-from pydantic_ai import Agent, PromptedOutput
-
-try:
-    from pydantic_ai.models.openai import OpenAIChatModel as OpenAIModel
-except ImportError:  # pragma: no cover - pydantic-ai < 1.x fallback
-    from pydantic_ai.models.openai import OpenAIModel
-
 from app.services.cover_letter.prompt_context import fit_cv_text, truncate_text
-from app.services.platform.agents import create_custom_openai_provider
+from app.services.platform.agents import create_json_agent
 
 CRITERIA = ("relevance", "evidence", "accuracy", "tone")
 
@@ -58,17 +51,7 @@ async def judge_letters(
 
     Raises an exception when the model fails or does not score every letter once.
     """
-    provider = create_custom_openai_provider(
-        base_url=provider_config["base_url"],
-        api_key=provider_config.get("api_key"),
-        strip_auth_header=bool(provider_config.get("strip_auth_header", False)),
-    )
-    agent = Agent(
-        OpenAIModel(model_name=provider_config["model_1"], provider=provider),
-        output_type=PromptedOutput(Judgement),
-        system_prompt=JUDGE_PROMPT,
-        model_settings={"temperature": 0.0},
-    )
+    agent = create_json_agent(provider_config, Judgement, JUDGE_PROMPT)
     sections = [
         f"JOB DESCRIPTION:\n{truncate_text(job_description, max_chars)}",
         f"CANDIDATE BACKGROUND:\n{fit_cv_text(background, max_chars)}",

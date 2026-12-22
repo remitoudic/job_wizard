@@ -24,6 +24,7 @@
 		"extracting": "Analyse Ihres Profilkontexts...",
 		"extracted": "Profilanalyse abgeschlossen.",
 		"generating": "Start der Generierung mit KI...",
+		"matching": "Ihre Erfahrung wird mit der Stelle abgeglichen...",
 		"comparing": "Erstes Anschreiben fertig. Vergleich mit den anderen läuft...",
 		"partial": "Hauptschreiben fertig. Alternativen werden verarbeitet...",
 		"alternative_ready": "Alternativer Entwurf abgeschlossen.",
@@ -63,6 +64,7 @@
 		"generate_btn": "Anschreiben generieren",
 		"ai_engine_progression": "KI-Engine-Fortschritt",
 		"your_cover_letter": "Ihr Anschreiben",
+		"unverified_facts": "Bitte prüfen Sie diese Angaben. Sie stehen weder in Ihrem Lebenslauf noch in der Stellenanzeige:",
 		"review_edit_download": "Überprüfen, bearbeiten und laden Sie Ihren personalisierten Entwurf herunter."
 	},
 	"login": {

@@ -11,11 +11,16 @@ from pydantic import ValidationError
 from app.core.config import settings
 from app.core.logging.prompt_audit import prompt_audit_logger
 from app.core.pubsub import pubsub_manager
+from app.services.cover_letter.fact_check import (
+    correction_prompt,
+    find_unsupported_facts,
+)
+from app.services.cover_letter.job_brief import JobBrief, create_job_brief
 from app.services.cover_letter.letter_judge import judge_letters
 from app.services.cover_letter.letter_prompt import build_letter_prompt
 from app.services.cover_letter.letter_selection import Candidate, select_letter
 from app.services.cover_letter.prompt_context import clean_job_text
-from app.services.cover_letter.quality_checks import check_letter
+from app.services.cover_letter.quality_checks import QualityIssue, check_letter
 from app.services.cover_letter.style_guide import (
     LETTER_WORDS,
     LOCAL_LETTER_WORDS,
@@ -58,6 +63,9 @@ _FRENCH_CLOSING_LINE = re.compile(
 
 # Upper limit for the wait when no usable letter has arrived.
 _RACE_TIMEOUT_SECONDS = 60.0
+
+# A slow rewrite must not cost a letter that is already finished.
+_REWRITE_TIMEOUT_SECONDS = 20.0
 
 # A signature is only looked for in the last few non-empty lines of a letter.
 _SIGNATURE_WINDOW = 8
@@ -118,7 +126,7 @@ class LLMService:
         # Strategy: Skip lines until we find a likely Salutation or the Body start
         start_index = 0
         # salutations (handle trailing colon or comma)
-        salutation_regex = r"^(Dear|Hi|Hello|Sehr|Hallo|Guten|Madame|Monsieur|Bonjour|Estimado|Estimada|Hola|A quien corresponda)\b"
+        salutation_regex = r"^(Dear|Hi|Hello|Sehr|Hallo|Guten|Madame|Monsieur|Bonjour|Estimado|Estimada|Buenos|Buenas|Hola|A quien corresponda)\b"
 
         for i, line in enumerate(lines[:15]):  # Only check first 15 lines
             line_str = line.strip()
@@ -204,6 +212,42 @@ class LLMService:
                 )
                 return {}
 
+    async def _create_brief(
+        self, job_id: str, job_description: str, background: str
+    ) -> Optional[JobBrief]:
+        """Match the job with the CV. Returns None when that is not possible."""
+        config = self.provider_service.get_provider_config()
+        has_auth = bool(config.get("api_key") or config.get("strip_auth_header"))
+        if not (settings.JOB_BRIEF_ENABLED and has_auth):
+            return None  # The local model alone would be too slow for an extra step
+        if not (job_description and background):
+            return None
+
+        await pubsub_manager.notify(
+            {
+                "job_id": job_id,
+                "status": "generating",
+                "step": "matching",
+                "message": "Matching your experience with the job...",
+            }
+        )
+        start = time.perf_counter()
+        logger = logging.getLogger("app.services.cover_letter.llm_service")
+        try:
+            brief = await asyncio.wait_for(
+                create_job_brief(job_description, background, config),
+                timeout=settings.JOB_BRIEF_TIMEOUT_SECONDS,
+            )
+        except Exception as e:
+            logger.warning(f"Continuing without a job brief: {type(e).__name__}")
+            return None
+        proven = sum(bool(match.evidence) for match in brief.matches)
+        logger.info(
+            f"Job brief ready after {time.perf_counter() - start:.2f}s: "
+            f"{proven} of {len(brief.matches)} requirements have evidence"
+        )
+        return brief
+
     async def generate_cover_letter(
         self,
         job_description: str,
@@ -223,6 +267,10 @@ class LLMService:
         logfire.info("Generate Cover Letter start", job_id=job_id)
         logger = logging.getLogger("app.services.cover_letter.llm_service")
 
+        facts = [custom_instructions, user_skills, context_text]
+        background = "\n\n".join(filter(None, facts))
+        brief = await self._create_brief(job_id, job_description, background)
+
         details = {
             "job_title": job_title,
             "company": company,
@@ -232,18 +280,33 @@ class LLMService:
             "context_text": context_text,
             "custom_instructions": custom_instructions,
             "language": language,
+            "brief": brief,
         }
         prompt = build_letter_prompt(**details, is_remote=True)
         local_prompt = build_letter_prompt(**details, is_remote=False)
 
+        def find_unverified(body: str) -> list[str]:
+            """Claims that neither the job nor the candidate's material supports."""
+            if not background:
+                return []
+            known = [job_title, company, job_description, *requirements, background]
+            return find_unsupported_facts(body, known)
+
         def to_candidate(body: str, source: str, words=LETTER_WORDS, usage=None):
             """Check a cleaned letter body and add the sign-off."""
+            issues = check_letter(body, language, company, words)
+            unverified = find_unverified(body)
+            if unverified:
+                issues.append(
+                    QualityIssue("unsupported_fact", f"{len(unverified)} claims")
+                )
             return Candidate(
                 source=source,
                 body=body,
                 text=sign_letter(body, language, user_name),
                 usage=usage,
-                issues=check_letter(body, language, company, words),
+                issues=issues,
+                unverified_facts=unverified,
             )
 
         # Dynamic retry budget across configured failover tiers
@@ -300,16 +363,9 @@ class LLMService:
 
             # Helper to wrap agent run with source info
             async def run_agent(agent, p, name, words=LETTER_WORDS):
-                with logfire.span(
-                    "Agent Generation: {source}", source=name
-                ) as agent_span:
-                    res = await agent.run(p)
-
-                    # Capture token usage
-                    usage = res.usage()
-                    agent_span.set_attribute("request_tokens", usage.request_tokens)
-                    agent_span.set_attribute("response_tokens", usage.response_tokens)
-                    agent_span.set_attribute("total_tokens", usage.total_tokens)
+                async def write(text: str) -> tuple[str, Any]:
+                    """Request one letter and return the cleaned body and usage."""
+                    res = await agent.run(text)
 
                     # A letter cut off by the token limit is incomplete: fail this
                     # attempt instead of hiding the cut behind a signature.
@@ -320,14 +376,40 @@ class LLMService:
                             "before finishing the letter"
                         )
 
-                    # Post-process: Aggressive cleaning using heuristic cleaner
-                    raw_output = res.output or ""
-                    clean_text = LLMService.clean_model_output(raw_output)
-                    if not clean_text or not clean_text.strip():
+                    body = LLMService.clean_model_output(res.output or "")
+                    if not body.strip():
                         raise ValueError(
                             f"Model {name} returned empty cover letter content"
                         )
+                    return body, res.usage()
 
+                with logfire.span(
+                    "Agent Generation: {source}", source=name
+                ) as agent_span:
+                    body, usage = await write(p)
+
+                    # One chance to replace claims that are not in the CV
+                    unverified = find_unverified(body)
+                    if unverified:
+                        logger.info(
+                            f"{name}: rewriting, {len(unverified)} unsupported claims"
+                        )
+                        try:
+                            second, second_usage = await asyncio.wait_for(
+                                write(correction_prompt(p, unverified)),
+                                timeout=_REWRITE_TIMEOUT_SECONDS,
+                            )
+                            if len(find_unverified(second)) < len(unverified):
+                                body, usage = second, second_usage
+                        except Exception as e:
+                            logger.warning(
+                                f"{name}: rewrite failed: {type(e).__name__}"
+                            )
+
+                    # Capture token usage
+                    agent_span.set_attribute("request_tokens", usage.request_tokens)
+                    agent_span.set_attribute("response_tokens", usage.response_tokens)
+                    agent_span.set_attribute("total_tokens", usage.total_tokens)
                     usage_dict = (
                         {
                             "request_tokens": usage.request_tokens,
@@ -338,7 +420,7 @@ class LLMService:
                         else None
                     )
 
-                    return to_candidate(clean_text, name, words, usage_dict)
+                    return to_candidate(body, name, words, usage_dict)
 
             # Application-level throttling for Local Ollama (matches OLLAMA_NUM_PARALLEL)
             if not hasattr(self, "ollama_semaphore"):
@@ -435,6 +517,7 @@ class LLMService:
                                 context_text,
                                 language,
                                 custom_instructions,
+                                brief,
                             )
                             clean_text = LLMService.clean_model_output(text)
                             return to_candidate(clean_text, "CrewAI Agency")
@@ -588,11 +671,10 @@ class LLMService:
                 pending = set(tasks)
 
                 async def judge(bodies: list[str]):
-                    facts = [custom_instructions, user_skills, context_text]
                     return await judge_letters(
                         bodies,
                         clean_job_text(job_description),
-                        "\n\n".join(filter(None, facts)),
+                        background,
                         remote_config,
                     )
 
@@ -630,6 +712,7 @@ class LLMService:
                         "source": c.source,
                         "status": "completed",
                         "usage": c.usage,
+                        "unverified_facts": c.unverified_facts,
                     }
                     for c in candidates
                     if c is not selection.winner
@@ -655,6 +738,7 @@ class LLMService:
                             "winner": winner_source,
                             "text": winner_text,
                             "source": winner_source,
+                            "unverified_facts": selection.winner.unverified_facts,
                             "alternative_id": alt_id,
                         }
                     )
@@ -676,6 +760,7 @@ class LLMService:
                             "winner": winner_source,
                             "text": winner_text,
                             "source": winner_source,
+                            "unverified_facts": selection.winner.unverified_facts,
                             "alternative_id": alt_id,
                             "alternatives": current_alts,
                         }
@@ -738,6 +823,7 @@ class LLMService:
                     "source": candidate.source,
                     "status": "completed",
                     "usage": candidate.usage,
+                    "unverified_facts": candidate.unverified_facts,
                 }
                 logfire.info(
                     "Alternative completed",
@@ -783,6 +869,7 @@ class LLMService:
                     "job_id": job_id,
                     "text": alt["text"],
                     "source": alt["source"],
+                    "unverified_facts": alt.get("unverified_facts", []),
                     "alternatives": current_alternatives,
                 }
                 if pending_status:

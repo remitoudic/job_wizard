@@ -285,6 +285,11 @@ docker exec jobwizard-backend python -m app.benchmarks.evaluate_letters
 docker exec jobwizard-backend python -m app.benchmarks.evaluate_letters \
   --provider groq --judge --save /tmp/after.json --compare /tmp/before.json
 
+# With one rewrite of unsupported claims, as in the app, and the job brief
+# (JOB_BRIEF_ENABLED, off by default). Compare both before turning the brief on
+docker exec jobwizard-backend python -m app.benchmarks.evaluate_letters \
+  --provider groq --brief --correct-facts
+
 # How much users change the letters they pick, per model (counts only)
 docker exec jobwizard-backend python -m app.benchmarks.user_edits
 ```

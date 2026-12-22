@@ -1,12 +1,12 @@
 import json
 import os
 import re
-from typing import Optional
+from typing import Any, Dict, Optional, Type
 
 import httpx
 import logfire
 from pydantic import BaseModel, Field
-from pydantic_ai import Agent
+from pydantic_ai import Agent, PromptedOutput
 
 try:
     from pydantic_ai.models.openai import OpenAIChatModel as OpenAIModel
@@ -229,6 +229,27 @@ def create_extraction_agent(
         ),
     )
     return agent
+
+
+def create_json_agent(
+    provider_config: Dict[str, Any], output_type: Type[BaseModel], system_prompt: str
+) -> Agent:
+    """
+    Creates an agent that returns a validated Pydantic object.
+
+    The schema is part of the prompt, because not every provider supports tools.
+    """
+    provider = create_custom_openai_provider(
+        base_url=provider_config["base_url"],
+        api_key=provider_config.get("api_key"),
+        strip_auth_header=bool(provider_config.get("strip_auth_header", False)),
+    )
+    return Agent(
+        OpenAIModel(model_name=provider_config["model_1"], provider=provider),
+        output_type=PromptedOutput(output_type),
+        system_prompt=system_prompt,
+        model_settings={"temperature": 0.0},
+    )
 
 
 def create_writing_agent(

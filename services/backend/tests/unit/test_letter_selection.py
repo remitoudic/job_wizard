@@ -118,6 +118,7 @@ async def _race(groq, nvidia, judge=None, window=0.2):
             side_effect=RuntimeError("off"),
         ),
         patch("app.services.cover_letter.llm_service.judge_letters", judge),
+        patch.object(settings, "JOB_BRIEF_ENABLED", False),
         patch(
             "app.services.cover_letter.llm_service.pubsub_manager.notify", AsyncMock()
         ) as notify,
@@ -141,7 +142,7 @@ async def _race(groq, nvidia, judge=None, window=0.2):
             company="TechFlow",
             requirements=[],
             job_id="job",
-            context_text="CV",
+            context_text=GOOD,
             custom_instructions="Mention my award",
         )
         seconds = time.perf_counter() - start

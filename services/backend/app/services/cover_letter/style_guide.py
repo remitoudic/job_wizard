@@ -6,7 +6,7 @@ rule (salutation, length, signature, clichés) is defined exactly once.
 """
 
 from dataclasses import dataclass
-from typing import Tuple
+from typing import Optional, Tuple
 
 # Requested length in words. The local model gets a shorter target for speed.
 LETTER_WORDS = (240, 340)
@@ -19,6 +19,7 @@ class LanguageStyle:
 
     name: str
     salutation: str
+    personal_salutation: str  # greets by full name, so it needs no gender
     sign_off: str
     tone: str
     banned_phrases: Tuple[str, ...]
@@ -28,6 +29,7 @@ class LanguageStyle:
 ENGLISH = LanguageStyle(
     name="British English",
     salutation="Dear Hiring Manager,",
+    personal_salutation="Dear {name},",
     sign_off="Sincerely,",
     tone=(
         "Write in crisp, natural British English. Sound like an experienced "
@@ -59,6 +61,7 @@ Your plan to open the payment platform to partners raises questions about limits
 GERMAN = LanguageStyle(
     name="German (Deutsch)",
     salutation="Sehr geehrte Damen und Herren,",
+    personal_salutation="Guten Tag {name},",
     sign_off="Mit freundlichen Grüßen",
     tone=(
         "Write in natural, formal German (Sie-Form) that follows modern "
@@ -90,6 +93,7 @@ Dass Sie die Zahlungsplattform für Partner öffnen, wirft Fragen zu Grenzwerten
 FRENCH = LanguageStyle(
     name="French (Français)",
     salutation="Madame, Monsieur,",
+    personal_salutation="Bonjour {name},",
     sign_off="Cordialement,",
     tone=(
         "Write in natural, formal French (vouvoiement) that follows the 'Vous, Moi, "
@@ -119,6 +123,7 @@ Vous ouvrez maintenant votre plateforme à des partenaires, ce qui pose des ques
 SPANISH = LanguageStyle(
     name="Spanish (Español)",
     salutation="Estimado equipo de selección:",
+    personal_salutation="Buenos días, {name}:",
     sign_off="Un cordial saludo,",
     tone=(
         "Write in natural, formal Spanish (usted) that follows the standard of a "
@@ -158,12 +163,24 @@ def get_style(language: str) -> LanguageStyle:
     return STYLES.get((language or "").strip().lower(), ENGLISH)
 
 
-def writing_rules(language: str, words: Tuple[int, int] = LETTER_WORDS) -> str:
+def get_salutation(language: str, contact_person: Optional[str] = None) -> str:
+    style = get_style(language)
+    if contact_person:
+        return style.personal_salutation.format(name=contact_person)
+    return style.salutation
+
+
+def writing_rules(
+    language: str,
+    words: Tuple[int, int] = LETTER_WORDS,
+    contact_person: Optional[str] = None,
+) -> str:
     """The rules every letter has to follow, whichever workflow writes it."""
     style = get_style(language)
+    salutation = get_salutation(language, contact_person)
     banned = ", ".join(f'"{phrase}"' for phrase in style.banned_phrases)
     return f"""1. LANGUAGE: Write the entire letter in {style.name}, whatever language the job description or CV uses. {style.tone}
-2. BODY ONLY: Start with "{style.salutation}" and end with the closing paragraph. No header, address, date, sign-off, signature or candidate name. They are added automatically.
+2. BODY ONLY: Start with "{salutation}" and end with the closing paragraph. No header, address, date, sign-off, signature or candidate name. They are added automatically.
 3. LENGTH: {words[0]} to {words[1]} words.
 4. STRUCTURE: An opening that links the company's challenge to the candidate, one or two paragraphs with concrete proof, and a short closing that invites a conversation.
 5. EVIDENCE: Use real employer names, technologies and numbers from the candidate's background. Never invent facts, and never mention missing skills.

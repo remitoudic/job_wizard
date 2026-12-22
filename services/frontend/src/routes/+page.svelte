@@ -331,8 +331,13 @@
 		rawText: string; // Store original with [Your Name]
 		source: string;
 		status?: string;
+		unverifiedFacts?: string[];
 	}> = [];
 	let currentVersionIndex = 0;
+	// Claims the backend could not find in the job or CV and that are still in the text
+	$: unverifiedFacts = (allCoverLetters[currentVersionIndex]?.unverifiedFacts || []).filter(
+		(fact) => coverLetter.includes(fact)
+	);
 	let isLoadingAlternatives = false;
 
 	// Function to replace [Your Name] placeholder with actual name
@@ -546,6 +551,7 @@
 					const primaryVersion = {
 						text: data.text,
 						rawText: data.text,
+						unverifiedFacts: data.unverified_facts,
 						source: data.source
 					};
 					allCoverLetters = [primaryVersion, ...allCoverLetters.slice(1)];
@@ -592,6 +598,7 @@
 								{
 									text: alt.text,
 									rawText: alt.text,
+									unverifiedFacts: alt.unverified_facts,
 									source: alt.source,
 									status: alt.status || 'completed'
 								}
@@ -611,6 +618,7 @@
 								{
 									text: data.text,
 									rawText: data.text,
+									unverifiedFacts: data.unverified_facts,
 									source: data.source,
 									status: 'completed'
 								}
@@ -635,6 +643,7 @@
 									{
 										text: alt.text,
 										rawText: alt.text,
+										unverifiedFacts: alt.unverified_facts,
 										source: alt.source,
 										status: alt.status || 'completed'
 									}
@@ -654,6 +663,7 @@
 								{
 									text: data.text,
 									rawText: data.text,
+									unverifiedFacts: data.unverified_facts,
 									source: data.source,
 									status: 'completed'
 								}
@@ -678,6 +688,7 @@
 									{
 										text: alt.text,
 										rawText: alt.text,
+										unverifiedFacts: alt.unverified_facts,
 										source: alt.source,
 										status: alt.status || 'completed'
 									}
@@ -760,6 +771,7 @@
 						mapped.push({
 							text: alt.text,
 							rawText: alt.text,
+							unverifiedFacts: alt.unverified_facts,
 							source: alt.source,
 							status: alt.status || 'completed'
 						});
@@ -2427,6 +2439,19 @@
 							{/if}
 						</div>
 					</div>
+
+					{#if unverifiedFacts.length > 0}
+						<div
+							role="alert"
+							class="mb-8 p-4 rounded-md border border-[#FCD34D] bg-[#FFFBEB] text-sm text-[#92400E]"
+						>
+							{$_('main.unverified_facts', {
+								default:
+									'Please check these details. They are not in your CV or the job description:'
+							})}
+							<strong>{unverifiedFacts.join(', ')}</strong>
+						</div>
+					{/if}
 
 					<!-- Content Area -->
 					<div
