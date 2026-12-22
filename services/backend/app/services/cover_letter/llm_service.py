@@ -537,6 +537,7 @@ class LLMService:
                                 {
                                     "job_id": job_id,
                                     "status": "generating",
+                                    "step": "comparing",
                                     "message": "First letter ready. Waiting for other models to compare...",
                                 }
                             )

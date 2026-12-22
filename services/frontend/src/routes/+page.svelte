@@ -510,7 +510,7 @@
 				generationProgress = [
 					...generationProgress,
 					{
-						status: data.status,
+						status: data.step || data.status,
 						message: msg,
 						timestamp: Date.now()
 					}
@@ -2709,7 +2709,7 @@
 						>
 						<div class="flex flex-wrap items-center gap-2">
 							<span class="text-base font-bold text-[#0F172A]">{source || 'AI Engine'}</span>
-							{#if source && source.toLowerCase().includes('crew')}
+							{#if currentVersionIndex === 0 && allCoverLetters.length > 1}
 								<span
 									class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100"
 								>

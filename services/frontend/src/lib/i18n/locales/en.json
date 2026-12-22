@@ -24,6 +24,7 @@
 		"extracting": "Analyzing your profile context...",
 		"extracted": "Profile analysis complete.",
 		"generating": "Starting generation race using AI...",
+		"comparing": "First letter ready. Comparing it with the others...",
 		"partial": "Primary letter ready. Processing alternatives...",
 		"alternative_ready": "Alternative draft completed.",
 		"completed": "Generation complete!",
