@@ -1,8 +1,6 @@
-import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/svelte';
+import { cleanup, screen } from '@testing-library/svelte';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import Page from './+page.svelte';
-import { step } from '../stores/wizard';
-import * as api from '$lib/api';
+import { FakeEventSource, crewLetter, selectVersion, startGeneration } from '../test/letterPage';
 
 // The global setup only returns default texts. Use the English translations here.
 vi.mock('svelte-i18n', async () => {
@@ -15,60 +13,11 @@ vi.mock('svelte-i18n', async () => {
 	return { _: readable(translate), t: readable(translate), locale: writable('en') };
 });
 
-vi.mock('$lib/api', () => ({
-	getAlternativeCoverLetter: vi.fn(),
-	parseJobUrl: vi.fn(),
-	generateCoverLetter: vi.fn(),
-	generatePdf: vi.fn(),
-	uploadContext: vi.fn(),
-	uploadImage: vi.fn(),
-	saveApplication: vi.fn(),
-	checkDuplicateApplication: vi
-		.fn()
-		.mockResolvedValue({ is_duplicate: false, existing_application: null }),
-	getUserCVs: vi.fn().mockResolvedValue([]),
-	API_URL: 'http://test'
-}));
-
-class FakeEventSource {
-	static last: FakeEventSource;
-	onmessage: ((event: { data: string }) => void) | null = null;
-	onerror: ((event: unknown) => void) | null = null;
-	close = vi.fn();
-	constructor() {
-		FakeEventSource.last = this;
-	}
-	send(data: object) {
-		this.onmessage?.({ data: JSON.stringify(data) });
-	}
-}
-
-const crewLetter = { text: 'Letter from the crew', source: 'CrewAI Agency', status: 'completed' };
+vi.mock('$lib/api', async () => (await import('../test/apiMock')).apiMock());
 
 describe('Primary letter', () => {
 	beforeEach(async () => {
-		vi.stubGlobal('EventSource', FakeEventSource);
-		vi.mocked(api.parseJobUrl).mockResolvedValue({
-			title: 'Engineer',
-			company: 'Acme',
-			description: 'Job',
-			requirements: [],
-			url: 'http://test'
-		});
-		vi.mocked(api.generateCoverLetter).mockResolvedValue({ job_id: 'job' });
-		vi.mocked(api.getAlternativeCoverLetter).mockResolvedValue({
-			status: 'completed',
-			alternatives: [crewLetter]
-		} as any);
-
-		step.set(1);
-		render(Page, { props: { data: {} } } as any);
-		await fireEvent.input(screen.getByPlaceholderText(/linkedin\.com\/jobs/i), {
-			target: { value: 'https://linkedin.com/jobs/123' }
-		});
-		// Parsing the job also starts the generation
-		await fireEvent.click(screen.getByText('Next Step'));
-		await waitFor(() => expect(FakeEventSource.last?.onmessage).toBeTruthy());
+		await startGeneration();
 	});
 
 	afterEach(() => {
@@ -119,12 +68,7 @@ describe('Primary letter', () => {
 			alternatives: [crewLetter]
 		});
 		await screen.findByText('Recommended');
-		const select = await waitFor(() => {
-			const element = document.querySelector('#version-select');
-			expect(element).toBeTruthy();
-			return element as HTMLSelectElement;
-		});
-		await fireEvent.change(select, { target: { value: '1' } });
+		await selectVersion(1);
 		await screen.findByText('Letter from the crew');
 		expect(screen.queryByText('Recommended')).not.toBeInTheDocument();
 	});
