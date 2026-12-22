@@ -35,7 +35,7 @@ def _make_settings(**overrides):
     defaults = {
         "ENVIRONMENT": "development",
         "OLLAMA_HOST": "http://ollama:11434",
-        "OLLAMA_MODEL": "qwen2.5:3b",
+        "OLLAMA_MODEL": "qwen3:4b-instruct-2507-q4_K_M",
         "GROQ_API_KEY": "",
         "GROQ_BASE_URL": "https://api.groq.com/openai/v1",
         "GROQ_MODEL_1": "llama-3.3-70b-versatile",

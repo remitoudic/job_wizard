@@ -9,7 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     # LLM Settings
     OLLAMA_HOST: str = "http://ollama:11434"
-    OLLAMA_MODEL: str = "qwen2.5:3b"
+    OLLAMA_MODEL: str = "qwen3:4b-instruct-2507-q4_K_M"
 
     ENVIRONMENT: str = os.getenv(
         "ENVIRONMENT", "development"
