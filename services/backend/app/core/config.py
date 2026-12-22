@@ -93,6 +93,11 @@ class Settings(BaseSettings):
     LOCAL_PROMPT_JOB_MAX_CHARS: int = 3000
     LOCAL_PROMPT_CV_MAX_CHARS: int = 3000
 
+    # Letter selection: collect letters during the window, then pick the best one
+    LETTER_SELECTION_WINDOW_SECONDS: float = 20.0
+    LETTER_JUDGE_ENABLED: bool = True
+    LETTER_JUDGE_TIMEOUT_SECONDS: float = 10.0
+
     # LlamaCloud Settings (CV Parsing)
     LLAMA_CLOUD_API_KEY: str = ""
 

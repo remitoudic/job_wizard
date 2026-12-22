@@ -11,8 +11,16 @@ from pydantic import ValidationError
 from app.core.config import settings
 from app.core.logging.prompt_audit import prompt_audit_logger
 from app.core.pubsub import pubsub_manager
+from app.services.cover_letter.letter_judge import judge_letters
 from app.services.cover_letter.letter_prompt import build_letter_prompt
-from app.services.cover_letter.style_guide import sign_letter
+from app.services.cover_letter.letter_selection import Candidate, select_letter
+from app.services.cover_letter.prompt_context import clean_job_text
+from app.services.cover_letter.quality_checks import check_letter
+from app.services.cover_letter.style_guide import (
+    LETTER_WORDS,
+    LOCAL_LETTER_WORDS,
+    sign_letter,
+)
 from app.services.platform.agents import create_extraction_agent, create_writing_agent
 from app.services.platform.llm_provider_service import (
     classify_provider_error,
@@ -47,6 +55,9 @@ _SIGN_OFF_LINE = re.compile(
 _FRENCH_CLOSING_LINE = re.compile(
     r"^(?:je\s+vous\s+prie\s+d'agréer|veuillez\s+agréer)\b", re.IGNORECASE
 )
+
+# Upper limit for the wait when no usable letter has arrived.
+_RACE_TIMEOUT_SECONDS = 60.0
 
 # A signature is only looked for in the last few non-empty lines of a letter.
 _SIGNATURE_WINDOW = 8
@@ -225,6 +236,16 @@ class LLMService:
         prompt = build_letter_prompt(**details, is_remote=True)
         local_prompt = build_letter_prompt(**details, is_remote=False)
 
+        def to_candidate(body: str, source: str, words=LETTER_WORDS, usage=None):
+            """Check a cleaned letter body and add the sign-off."""
+            return Candidate(
+                source=source,
+                body=body,
+                text=sign_letter(body, language, user_name),
+                usage=usage,
+                issues=check_letter(body, language, company, words),
+            )
+
         # Dynamic retry budget across configured failover tiers
         chain = (
             self.provider_service.get_failover_chain()
@@ -278,7 +299,7 @@ class LLMService:
             task_start_times = {}
 
             # Helper to wrap agent run with source info
-            async def run_agent(agent, p, name):
+            async def run_agent(agent, p, name, words=LETTER_WORDS):
                 with logfire.span(
                     "Agent Generation: {source}", source=name
                 ) as agent_span:
@@ -307,8 +328,6 @@ class LLMService:
                             f"Model {name} returned empty cover letter content"
                         )
 
-                    final_text = sign_letter(clean_text, language, user_name)
-
                     usage_dict = (
                         {
                             "request_tokens": usage.request_tokens,
@@ -319,7 +338,7 @@ class LLMService:
                         else None
                     )
 
-                    return {"output": final_text, "source": name, "usage": usage_dict}
+                    return to_candidate(clean_text, name, words, usage_dict)
 
             # Application-level throttling for Local Ollama (matches OLLAMA_NUM_PARALLEL)
             if not hasattr(self, "ollama_semaphore"):
@@ -344,6 +363,7 @@ class LLMService:
                             self.local_writer,
                             local_prompt,
                             f"Ollama ({self.ollama_model_name})",
+                            LOCAL_LETTER_WORDS,
                         )
 
                 local_task = asyncio.create_task(
@@ -417,12 +437,7 @@ class LLMService:
                                 custom_instructions,
                             )
                             clean_text = LLMService.clean_model_output(text)
-                            final_text = sign_letter(clean_text, language, user_name)
-                            return {
-                                "output": final_text,
-                                "source": "CrewAI Agency",
-                                "usage": None,
-                            }
+                            return to_candidate(clean_text, "CrewAI Agency")
 
                     crewai_task = asyncio.create_task(
                         run_crewai_wrapper(), name="CrewAI Agency"
@@ -489,60 +504,40 @@ class LLMService:
             if not tasks:
                 raise Exception("No generation agents available")
 
-            race_duration = 0.0
-
-            winner_text = None
-            winner_source = None
+            candidates: list[Candidate] = []
             failed_attempts = []
-            finished_alternatives = []
 
-            should_break_race = False
-            pending = set()
-
+            # Collect letters until every model has finished or the selection window
+            # closes. Without a usable letter by then, wait for the first one.
             while tasks:
                 elapsed = time.perf_counter() - race_start
-                remaining = 60.0 - elapsed
-
-                if remaining <= 0:
-                    logger.warning("Generation race timed out after 60s")
+                limit = _RACE_TIMEOUT_SECONDS
+                if any(c.is_usable for c in candidates):
+                    limit = settings.LETTER_SELECTION_WINDOW_SECONDS
+                if elapsed >= limit:
                     break
 
                 done, pending = await asyncio.wait(
-                    tasks, return_when=asyncio.FIRST_COMPLETED, timeout=remaining
+                    tasks,
+                    return_when=asyncio.FIRST_COMPLETED,
+                    timeout=limit - elapsed,
                 )
-
-                if not done:
-                    logger.warning("Generation race timed out during wait")
-                    break
 
                 for task in done:
                     try:
-                        result = await task
-                        if not winner_text:
-                            winner_text = result["output"]
-                            winner_source = result["source"]
-                            winner_duration = (
-                                time.perf_counter() - task_start_times[id(task)]
-                            )
-                            race_duration = time.perf_counter() - race_start
-                            logfire.info(
-                                "Race won",
-                                winner=winner_source,
-                                winner_duration_seconds=round(winner_duration, 2),
-                                race_duration_seconds=round(race_duration, 2),
-                                failed_attempts=len(failed_attempts),
-                                usage=result.get("usage"),
-                            )
-                            logger.info(
-                                f"Race won by {winner_source} in {winner_duration:.2f}s"
-                            )
-                        else:
-                            finished_alternatives.append(
+                        candidate = await task
+                        candidates.append(candidate)
+                        logger.info(
+                            f"Letter ready: {candidate.source} after "
+                            f"{time.perf_counter() - task_start_times[id(task)]:.2f}s, "
+                            f"issues: {[i.code for i in candidate.issues]}"
+                        )
+                        if len(candidates) == 1 and pending:
+                            await pubsub_manager.notify(
                                 {
-                                    "text": result["output"],
-                                    "source": result["source"],
-                                    "status": "completed",
-                                    "usage": result.get("usage"),
+                                    "job_id": job_id,
+                                    "status": "generating",
+                                    "message": "First letter ready. Waiting for other models to compare...",
                                 }
                             )
 
@@ -585,17 +580,59 @@ class LLMService:
                                 error=str(e),
                             )
 
-                if winner_text or should_break_race:
-                    break
-                else:
-                    tasks = list(pending)
+                tasks = list(pending)
 
             # End of race loop for this attempt
-            if winner_text:
+            if candidates:
+                pending = set(tasks)
+
+                async def judge(bodies: list[str]):
+                    facts = [custom_instructions, user_skills, context_text]
+                    return await judge_letters(
+                        bodies,
+                        clean_job_text(job_description),
+                        "\n\n".join(filter(None, facts)),
+                        remote_config,
+                    )
+
+                use_judge = settings.LETTER_JUDGE_ENABLED and has_remote_auth
+                selection = await select_letter(
+                    candidates,
+                    judge if use_judge else None,
+                    settings.LETTER_JUDGE_TIMEOUT_SECONDS,
+                )
+                winner_text = selection.winner.text
+                winner_source = selection.winner.source
+                overview = [
+                    {
+                        "source": c.source,
+                        "issues": [i.code for i in c.issues],
+                        "score": c.score,
+                    }
+                    for c in candidates
+                ]
+                logfire.info(
+                    "Letter selected",
+                    winner=winner_source,
+                    reason=selection.reason,
+                    candidates=overview,
+                    seconds=round(time.perf_counter() - race_start, 2),
+                )
+                logger.info(
+                    f"Selected {winner_source} ({selection.reason}) from {overview}"
+                )
+
                 alt_id = str(uuid.uuid4())
-                current_alts = []
-                for alt in finished_alternatives:
-                    current_alts.append(alt)
+                current_alts = [
+                    {
+                        "text": c.text,
+                        "source": c.source,
+                        "status": "completed",
+                        "usage": c.usage,
+                    }
+                    for c in candidates
+                    if c is not selection.winner
+                ]
                 for fail in failed_attempts:
                     if not any(a["source"] == fail["source"] for a in current_alts):
                         current_alts.append(
@@ -693,23 +730,23 @@ class LLMService:
 
             try:
                 # Set a strict timeout of 180 seconds for each individual alternative task
-                result = await asyncio.wait_for(task, timeout=180.0)
+                candidate = await asyncio.wait_for(task, timeout=180.0)
                 task_duration = time.perf_counter() - task_start_times.get(id(task), 0)
                 alt = {
-                    "text": result["output"],
-                    "source": result["source"],
+                    "text": candidate.text,
+                    "source": candidate.source,
                     "status": "completed",
-                    "usage": result.get("usage"),
+                    "usage": candidate.usage,
                 }
                 logfire.info(
                     "Alternative completed",
                     id=alt_id,
-                    source=result["source"],
+                    source=candidate.source,
                     duration_seconds=round(task_duration, 2),
-                    usage=result.get("usage"),
+                    usage=candidate.usage,
                 )
                 logger.info(
-                    f"Alternative completed: {result['source']} in {task_duration:.2f}s"
+                    f"Alternative completed: {candidate.source} in {task_duration:.2f}s"
                 )
             except asyncio.TimeoutError:
                 task.cancel()
