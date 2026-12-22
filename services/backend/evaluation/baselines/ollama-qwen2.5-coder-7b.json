@@ -1,0 +1,345 @@
+{
+  "provider": "ollama",
+  "model": "qwen2.5-coder:7b",
+  "judge": "qwen2.5-coder:7b",
+  "summary": {
+    "all": {
+      "cases": 20,
+      "errors": 0,
+      "passed": 9,
+      "issues": {
+        "banned_phrase": 9,
+        "company_missing": 2,
+        "too_long": 1
+      },
+      "judged": 19,
+      "scores": {
+        "relevance": 4.05,
+        "evidence": 3.53,
+        "accuracy": 3.16,
+        "tone": 4.11
+      }
+    },
+    "english": {
+      "cases": 5,
+      "errors": 0,
+      "passed": 0,
+      "issues": {
+        "banned_phrase": 5
+      },
+      "judged": 5,
+      "scores": {
+        "relevance": 4.2,
+        "evidence": 4,
+        "accuracy": 4,
+        "tone": 4.2
+      }
+    },
+    "german": {
+      "cases": 5,
+      "errors": 0,
+      "passed": 4,
+      "issues": {
+        "company_missing": 1
+      },
+      "judged": 5,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3,
+        "accuracy": 2,
+        "tone": 4
+      }
+    },
+    "french": {
+      "cases": 5,
+      "errors": 0,
+      "passed": 4,
+      "issues": {
+        "company_missing": 1,
+        "too_long": 1
+      },
+      "judged": 4,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3.5,
+        "accuracy": 3.5,
+        "tone": 4
+      }
+    },
+    "spanish": {
+      "cases": 5,
+      "errors": 0,
+      "passed": 1,
+      "issues": {
+        "banned_phrase": 4
+      },
+      "judged": 5,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3.6,
+        "accuracy": 3.2,
+        "tone": 4.2
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "en-backend",
+      "language": "english",
+      "issues": [
+        "banned_phrase"
+      ],
+      "words": 182,
+      "scores": {
+        "relevance": 5,
+        "evidence": 5,
+        "accuracy": 5,
+        "tone": 5
+      }
+    },
+    {
+      "id": "en-nurse",
+      "language": "english",
+      "issues": [
+        "banned_phrase"
+      ],
+      "words": 188,
+      "scores": {
+        "relevance": 4,
+        "evidence": 4,
+        "accuracy": 4,
+        "tone": 4
+      }
+    },
+    {
+      "id": "en-teacher",
+      "language": "english",
+      "issues": [
+        "banned_phrase"
+      ],
+      "words": 224,
+      "scores": {
+        "relevance": 4,
+        "evidence": 4,
+        "accuracy": 4,
+        "tone": 4
+      }
+    },
+    {
+      "id": "en-marketing",
+      "language": "english",
+      "issues": [
+        "banned_phrase"
+      ],
+      "words": 201,
+      "scores": {
+        "relevance": 4,
+        "evidence": 4,
+        "accuracy": 4,
+        "tone": 4
+      }
+    },
+    {
+      "id": "en-graduate",
+      "language": "english",
+      "issues": [
+        "banned_phrase"
+      ],
+      "words": 215,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3,
+        "accuracy": 3,
+        "tone": 4
+      }
+    },
+    {
+      "id": "ge-entwicklung",
+      "language": "german",
+      "issues": [],
+      "words": 133,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3,
+        "accuracy": 2,
+        "tone": 4
+      }
+    },
+    {
+      "id": "ge-pflege",
+      "language": "german",
+      "issues": [
+        "company_missing"
+      ],
+      "words": 152,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3,
+        "accuracy": 2,
+        "tone": 4
+      }
+    },
+    {
+      "id": "ge-buchhaltung",
+      "language": "german",
+      "issues": [],
+      "words": 208,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3,
+        "accuracy": 2,
+        "tone": 4
+      }
+    },
+    {
+      "id": "ge-projekt",
+      "language": "german",
+      "issues": [],
+      "words": 140,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3,
+        "accuracy": 2,
+        "tone": 4
+      }
+    },
+    {
+      "id": "ge-verkauf",
+      "language": "german",
+      "issues": [],
+      "words": 149,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3,
+        "accuracy": 2,
+        "tone": 4
+      }
+    },
+    {
+      "id": "fr-developpeur",
+      "language": "french",
+      "issues": [],
+      "words": 195,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3,
+        "accuracy": 3,
+        "tone": 4
+      }
+    },
+    {
+      "id": "fr-cuisine",
+      "language": "french",
+      "issues": [
+        "too_long",
+        "company_missing"
+      ],
+      "words": 393,
+      "judge_error": "ValueError"
+    },
+    {
+      "id": "fr-rh",
+      "language": "french",
+      "issues": [],
+      "words": 217,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3,
+        "accuracy": 3,
+        "tone": 4
+      }
+    },
+    {
+      "id": "fr-logistique",
+      "language": "french",
+      "issues": [],
+      "words": 221,
+      "scores": {
+        "relevance": 4,
+        "evidence": 4,
+        "accuracy": 4,
+        "tone": 4
+      }
+    },
+    {
+      "id": "fr-association",
+      "language": "french",
+      "issues": [],
+      "words": 147,
+      "scores": {
+        "relevance": 4,
+        "evidence": 4,
+        "accuracy": 4,
+        "tone": 4
+      }
+    },
+    {
+      "id": "sp-movil",
+      "language": "spanish",
+      "issues": [
+        "banned_phrase"
+      ],
+      "words": 174,
+      "scores": {
+        "relevance": 4,
+        "evidence": 4,
+        "accuracy": 4,
+        "tone": 5
+      }
+    },
+    {
+      "id": "sp-hotel",
+      "language": "spanish",
+      "issues": [
+        "banned_phrase"
+      ],
+      "words": 195,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3,
+        "accuracy": 2,
+        "tone": 4
+      }
+    },
+    {
+      "id": "sp-ambiental",
+      "language": "spanish",
+      "issues": [],
+      "words": 148,
+      "scores": {
+        "relevance": 4,
+        "evidence": 4,
+        "accuracy": 4,
+        "tone": 4
+      }
+    },
+    {
+      "id": "sp-atencion",
+      "language": "spanish",
+      "issues": [
+        "banned_phrase"
+      ],
+      "words": 142,
+      "scores": {
+        "relevance": 4,
+        "evidence": 4,
+        "accuracy": 4,
+        "tone": 4
+      }
+    },
+    {
+      "id": "sp-arquitectura",
+      "language": "spanish",
+      "issues": [
+        "banned_phrase"
+      ],
+      "words": 181,
+      "scores": {
+        "relevance": 4,
+        "evidence": 3,
+        "accuracy": 2,
+        "tone": 4
+      }
+    }
+  ]
+}

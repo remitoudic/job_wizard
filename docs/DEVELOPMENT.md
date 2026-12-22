@@ -273,6 +273,24 @@ def test_generate_cover_letter_with_ollama():
 - ✅ Use fixtures for common test data
 - ✅ Mock external services (LLM APIs, web scraping)
 
+### Measuring Cover Letter Quality
+
+`app/benchmarks/evaluate_letters.py` writes a letter for each of the 20 invented job and CV pairs in `services/backend/evaluation/cases.json` and reports the results per language. Run it before and after changing prompts or models:
+
+```bash
+# Rule-based checks only, with the local model
+docker exec jobwizard-backend python -m app.benchmarks.evaluate_letters
+
+# Another provider, with an LLM judge, compared with a saved report
+docker exec jobwizard-backend python -m app.benchmarks.evaluate_letters \
+  --provider groq --judge --save /tmp/after.json --compare /tmp/before.json
+
+# How much users change the letters they pick, per model (counts only)
+docker exec jobwizard-backend python -m app.benchmarks.user_edits
+```
+
+The command calls real models and uses their quotas, so it never runs in CI. CI only runs the unit tests of the checks. Compare judge scores only between runs that used the same judge model. The repository is public: never add real CVs or letters to the evaluation set.
+
 ### Using the Unit Test Script
 
 The project ships with a convenient test runner at `scripts/run_unittest.sh`:
