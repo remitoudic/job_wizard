@@ -65,7 +65,11 @@
 		"ai_engine_progression": "AI Engine Progression",
 		"your_cover_letter": "Your Cover Letter",
 		"unverified_facts": "Please check these details. They are not in your CV or the job description:",
-		"review_edit_download": "Review, edit, and download your personalized draft."
+		"review_edit_download": "Review, edit, and download your personalized draft.",
+		"confirm_start_over": "Start over? Your letter and all changes will be deleted.",
+		"draft_found": "You have an unfinished letter:",
+		"draft_restore": "Continue",
+		"draft_discard": "Delete draft"
 	},
 	"login": {
 		"welcome_back": "Welcome Back",
