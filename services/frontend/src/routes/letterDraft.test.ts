@@ -45,7 +45,7 @@ describe('Draft on the page', () => {
 		await fireEvent.input(document.querySelector('textarea.h-96')!, {
 			target: { value: 'My own words' }
 		});
-		await fireEvent.click(screen.getByText('Save Changes'));
+		await fireEvent.click(screen.getByText('Done'));
 
 		refresh();
 		expect(await screen.findByRole('status')).toHaveTextContent('Engineer, Acme');

@@ -31,7 +31,7 @@ describe('Letter edits', () => {
 
 	it('survive switching to another version and back', async () => {
 		await edit('My own words');
-		await fireEvent.click(screen.getByText('Save Changes'));
+		await fireEvent.click(screen.getByText('Done'));
 		await selectVersion(1);
 		await screen.findByText('Letter from the crew');
 		await selectVersion(0);
@@ -46,16 +46,18 @@ describe('Letter edits', () => {
 		expect(await screen.findByText('Unsaved words')).toBeInTheDocument();
 	});
 
-	it('are discarded on request', async () => {
+	it('can be undone', async () => {
 		await edit('Unwanted words');
-		await fireEvent.click(screen.getByText('Discard'));
+		await fireEvent.click(screen.getByText('Undo changes'));
+		await fireEvent.click(screen.getByText('Done'));
 		expect(await screen.findByText('Best letter')).toBeInTheDocument();
+		expect(screen.queryByText('Unwanted words')).not.toBeInTheDocument();
 	});
 
 	it('are saved next to the original text', async () => {
 		vi.mocked(api.generatePdf).mockResolvedValue({ url: '' } as any);
 		await edit('My own words');
-		await fireEvent.click(screen.getByText('Save Changes'));
+		await fireEvent.click(screen.getByText('Done'));
 		auth.login('token', { email: 'a@example.com' });
 		await fireEvent.click(await screen.findByText('Download as PDF'));
 		await waitFor(() => expect(api.saveApplication).toHaveBeenCalled());
@@ -66,7 +68,7 @@ describe('Letter edits', () => {
 
 	it('stay when the name changes, and every version gets the new name', async () => {
 		await edit('My own words\n\n[Your Name]');
-		await fireEvent.click(screen.getByText('Save Changes'));
+		await fireEvent.click(screen.getByText('Done'));
 		await fireEvent.input(document.querySelector('#header-firstname')!, {
 			target: { value: 'Ana' }
 		});

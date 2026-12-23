@@ -74,7 +74,7 @@ describe('Connection during generation', () => {
 		await fireEvent.input(document.querySelector('textarea.h-96')!, {
 			target: { value: 'My own words' }
 		});
-		await fireEvent.click(screen.getByText('Save Changes'));
+		await fireEvent.click(screen.getByText('Done'));
 		events.send(partial);
 		await vi.advanceTimersByTimeAsync(100);
 		expect(screen.getByText('My own words')).toBeInTheDocument();
