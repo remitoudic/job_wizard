@@ -392,45 +392,59 @@
 	}
 
 	// The CV text and photo are left out on purpose, so less personal data is stored
+	$: currentDraft = {
+		jobUrl,
+		jobData,
+		isManualInput,
+		manualTitle,
+		manualCompany,
+		manualDescription,
+		customInstructions,
+		userName,
+		firstName,
+		surname,
+		email,
+		phone,
+		linkedin,
+		website,
+		address,
+		addressStreet,
+		addressPostcode,
+		addressCity,
+		addressCountry,
+		coverLetter,
+		originalCoverLetter,
+		allCoverLetters,
+		currentVersionIndex,
+		isEditing,
+		tempCoverLetter,
+		editableName,
+		editableDate,
+		editableSubject,
+		editableJobTitle,
+		editableCompany,
+		editableJobDescription,
+		lastGeneratedJobDescription,
+		isDateManuallyEdited,
+		isSubjectManuallyEdited,
+		selectedFormat
+	};
+
+	// Without the fields that change when other versions arrive in the background,
+	// because those do not change the letter the user downloaded
+	$: letterState = JSON.stringify({
+		...currentDraft,
+		allCoverLetters: undefined,
+		currentVersionIndex: undefined,
+		lastGeneratedJobDescription: undefined
+	});
+	let pdfState = ''; // The letter in the PDF. Empty if it could not be saved to the history
+	let finishedState = ''; // The letter that was downloaded. Any later change makes it unfinished
+
 	$: if (draftOwner && jobData) {
 		availableDraft = null;
-		saveDraft(draftOwner, {
-			jobUrl,
-			jobData,
-			isManualInput,
-			manualTitle,
-			manualCompany,
-			manualDescription,
-			customInstructions,
-			userName,
-			firstName,
-			surname,
-			email,
-			phone,
-			linkedin,
-			website,
-			address,
-			addressStreet,
-			addressPostcode,
-			addressCity,
-			addressCountry,
-			coverLetter,
-			originalCoverLetter,
-			allCoverLetters,
-			currentVersionIndex,
-			isEditing,
-			tempCoverLetter,
-			editableName,
-			editableDate,
-			editableSubject,
-			editableJobTitle,
-			editableCompany,
-			editableJobDescription,
-			lastGeneratedJobDescription,
-			isDateManuallyEdited,
-			isSubjectManuallyEdited,
-			selectedFormat
-		});
+		if (letterState === finishedState) clearDraft();
+		else saveDraft(draftOwner, currentDraft);
 	}
 
 	async function restoreDraft() {
@@ -960,6 +974,8 @@
 
 		isPdfGenerating = true;
 		error = '';
+		const requestedState = letterState;
+		let isInHistory = true;
 
 		try {
 			// preparing header object
@@ -1014,6 +1030,7 @@
 					});
 				} catch (err: any) {
 					console.warn('Failed to save application to history:', err);
+					isInHistory = false;
 					// Surface error cleanly without blocking PDF generation
 					error = `${$_('main.error_history', { default: 'The PDF is ready, but the application could not be saved to your history:' })} ${err.message || err}`;
 				}
@@ -1042,6 +1059,7 @@
 			});
 
 			pdfUrl = result.url;
+			pdfState = isInHistory ? requestedState : '';
 
 			// Auto-download
 			handleDownload();
@@ -1054,6 +1072,7 @@
 
 	async function handleDownload() {
 		if (!pdfUrl) return;
+		const requestedState = pdfState;
 
 		// The backend now returns a URL like /api/download/{filename}
 		// or /api/uploads/{filename}. We need to prepend API_URL if not already there.
@@ -1097,6 +1116,8 @@
 			// Cleanup
 			window.URL.revokeObjectURL(blobUrl);
 
+			finishedState = requestedState;
+
 			// Update UI state
 			setTimeout(() => {
 				downloaded = true;
@@ -1130,6 +1151,8 @@
 		tempCoverLetter = '';
 		rewriteError = '';
 		source = '';
+		pdfState = '';
+		finishedState = '';
 		invalidatePdf();
 	}
 
