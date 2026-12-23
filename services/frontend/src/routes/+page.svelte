@@ -186,7 +186,7 @@
 
 	// Edit Mode - Body
 	let isEditing = false;
-	let tempCoverLetter = '';
+	let versionBeforeEdit: LetterVersion | undefined;
 
 	// Edit Mode - Header
 	let isEditingName = false;
@@ -416,8 +416,6 @@
 		originalCoverLetter,
 		allCoverLetters,
 		currentVersionIndex,
-		isEditing,
-		tempCoverLetter,
 		editableName,
 		editableDate,
 		editableSubject,
@@ -477,8 +475,6 @@
 			originalCoverLetter,
 			allCoverLetters,
 			currentVersionIndex,
-			isEditing,
-			tempCoverLetter,
 			editableName,
 			editableDate,
 			editableSubject,
@@ -612,6 +608,7 @@
 		jobData.title = editableJobTitle || jobData.title;
 		jobData.company = editableCompany || jobData.company;
 
+		isEditing = false;
 		isGenerating = true;
 		error = '';
 		generationProgress = [];
@@ -935,8 +932,7 @@
 
 	function switchVersion(index: number) {
 		if (!allCoverLetters[index]) return;
-		// Keep text that is still in the open editor
-		if (isEditing) saveEdit();
+		if (isEditing) closeEditor();
 		currentVersionIndex = index;
 		updateNameInCoverLetter();
 	}
@@ -970,8 +966,9 @@
 	}
 
 	async function handleGeneratePdf() {
-		if (!coverLetter || !jobData) return;
+		if (!coverLetter.trim() || !jobData) return;
 
+		isEditing = false;
 		isPdfGenerating = true;
 		error = '';
 		const requestedState = letterState;
@@ -1063,6 +1060,8 @@
 
 			// Auto-download
 			handleDownload();
+			// The user changed the letter in the meantime, so the next download needs a new PDF
+			if (letterState !== requestedState) invalidatePdf();
 		} catch (e: any) {
 			error = e.message || $_('main.error_pdf', { default: 'Failed to generate PDF' });
 		} finally {
@@ -1120,7 +1119,7 @@
 
 			// Update UI state
 			setTimeout(() => {
-				downloaded = true;
+				downloaded = !!pdfUrl;
 			}, 1000);
 		} catch (e) {
 			console.error('Download failed:', e);
@@ -1148,7 +1147,6 @@
 		coverLetter = '';
 		originalCoverLetter = '';
 		isEditing = false;
-		tempCoverLetter = '';
 		rewriteError = '';
 		source = '';
 		pdfState = '';
@@ -1263,27 +1261,33 @@
 	}
 
 	function startEditing() {
-		tempCoverLetter = coverLetter;
+		versionBeforeEdit = allCoverLetters[currentVersionIndex];
 		isEditing = true;
 	}
 
-	function saveEdit() {
-		isEditing = false;
-		if (tempCoverLetter === coverLetter) return;
-		coverLetter = tempCoverLetter;
+	// Saves while the user types, so the PDF, the history and the draft always have the same text
+	function editLetter(text: string) {
+		coverLetter = text;
 		// Update the version in the list too, so switching doesn't lose the edit
 		if (allCoverLetters[currentVersionIndex]) {
 			allCoverLetters[currentVersionIndex] = editVersion(
 				allCoverLetters[currentVersionIndex],
-				coverLetter
+				text
 			);
 		}
 		invalidatePdf();
 	}
 
-	function cancelEdit() {
+	function undoEdit() {
+		if (!versionBeforeEdit) return;
+		allCoverLetters[currentVersionIndex] = versionBeforeEdit;
+		updateNameInCoverLetter();
+	}
+
+	function closeEditor() {
+		// An empty letter cannot be shown or downloaded
+		if (!coverLetter.trim()) undoEdit();
 		isEditing = false;
-		tempCoverLetter = '';
 	}
 
 	function toggleSettings() {
@@ -2313,7 +2317,7 @@
 		{/if}
 
 		<!-- Step 3: Result -->
-		{#if $step === 3 && coverLetter}
+		{#if $step === 3 && (coverLetter || isEditing)}
 			<div class="card relative">
 				<div class="flex justify-between items-end mb-8 border-b border-[#E2E8F0] pb-6">
 					<div>
@@ -2862,20 +2866,24 @@
 					>
 						{#if isEditing}
 							<textarea
-								bind:value={tempCoverLetter}
+								value={coverLetter}
+								on:input={(event) => editLetter(event.currentTarget.value)}
+								aria-label={$_('main.edit_letter', { default: 'Edit Letter Content' })}
 								class="w-full h-96 p-6 border border-[#0369A1] rounded-md bg-white font-serif text-lg leading-relaxed focus:ring-4 focus:ring-[#0369A1]/10 outline-none transition-all"
 							></textarea>
-							<div class="flex justify-end gap-3 mt-6">
+							<div class="flex flex-wrap items-center justify-end gap-3 mt-6 font-sans">
+								<span class="mr-auto text-sm text-[#64748B]">
+									{$_('main.autosave_hint', { default: 'Changes are saved automatically.' })}
+								</span>
 								<button
-									on:click={cancelEdit}
-									class="px-4 py-2 text-sm font-semibold text-[#64748B] hover:text-[#0F172A]"
+									on:click={undoEdit}
+									disabled={coverLetter === versionBeforeEdit?.text}
+									class="px-4 py-2 text-sm font-semibold text-[#64748B] hover:text-[#0F172A] disabled:opacity-50"
 								>
-									{$_('main.discard', { default: $_('main.discard', { default: 'Discard' }) })}
+									{$_('main.undo_changes', { default: 'Undo changes' })}
 								</button>
-								<button on:click={saveEdit} class="btn btn-primary text-sm px-8">
-									{$_('main.save_changes', {
-										default: $_('main.save_changes', { default: 'Save Changes' })
-									})}
+								<button on:click={closeEditor} class="btn btn-primary text-sm px-8">
+									{$_('main.done', { default: 'Done' })}
 								</button>
 							</div>
 						{:else}
@@ -3253,7 +3261,7 @@
 					{#if !pdfUrl}
 						<button
 							on:click={handleGeneratePdf}
-							disabled={isPdfGenerating}
+							disabled={isPdfGenerating || !coverLetter.trim()}
 							class="btn btn-primary w-full py-5 text-lg flex items-center justify-center gap-3"
 						>
 							{#if isPdfGenerating}
