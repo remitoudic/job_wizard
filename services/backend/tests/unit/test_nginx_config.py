@@ -183,3 +183,14 @@ def test_api_proxy_read_timeout_is_generous(nginx_conf_text):
         f"proxy_read_timeout in /api/ is {timeout_val}s — too low. "
         "Must be >= 120s to survive cover letter generation latency."
     )
+
+
+# ── Compression ───────────────────────────────────────────────────────────────
+
+
+def test_scripts_and_styles_are_compressed_but_not_events_or_api(nginx_conf_text):
+    """Compressed events would be held back, so letters would not appear live."""
+    assert re.search(r"^\s*gzip on;", nginx_conf_text, re.MULTILINE)
+    types = re.search(r"gzip_types ([^;]+);", nginx_conf_text).group(1).split()
+    assert {"text/css", "text/javascript"} <= set(types)
+    assert not {"*", "text/event-stream", "application/json"} & set(types)
