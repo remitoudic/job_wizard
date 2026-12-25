@@ -39,6 +39,30 @@ const initialState: AuthState = {
 
 const createAuthStore = () => {
 	const { subscribe, set, update } = writable<AuthState>(initialState);
+	let pending: Promise<void> | null = null;
+
+	async function loadUser() {
+		if (!browser) return;
+		// We no longer check localStorage for token.
+		// We just try to fetch /me. If cookie is present, it will succeed.
+		try {
+			const apiUrl = import.meta.env.VITE_API_URL || '';
+			const response = await fetch(`${apiUrl}/api/users/me`, {
+				credentials: 'include'
+			});
+
+			if (response.ok) {
+				const user = await response.json();
+				// Note: token is null here in memory because it's in a cookie,
+				// but isAuthenticated is true.
+				set({ user, token: null, isAuthenticated: true });
+			} else {
+				set(initialState);
+			}
+		} catch (error) {
+			set(initialState);
+		}
+	}
 
 	return {
 		subscribe,
@@ -61,28 +85,10 @@ const createAuthStore = () => {
 			}
 			set(initialState);
 		},
-		initialize: async () => {
-			if (browser) {
-				// We no longer check localStorage for token.
-				// We just try to fetch /me. If cookie is present, it will succeed.
-				try {
-					const apiUrl = import.meta.env.VITE_API_URL || '';
-					const response = await fetch(`${apiUrl}/api/users/me`, {
-						credentials: 'include'
-					});
-
-					if (response.ok) {
-						const user = await response.json();
-						// Note: token is null here in memory because it's in a cookie,
-						// but isAuthenticated is true.
-						set({ user, token: null, isAuthenticated: true });
-					} else {
-						set(initialState);
-					}
-				} catch (error) {
-					set(initialState);
-				}
-			}
+		/** Load the logged-in user. Calls at the same time share one request. */
+		initialize: () => {
+			pending ??= loadUser().finally(() => (pending = null));
+			return pending;
 		},
 		updateUser: (user: User) => {
 			update((state) => ({ ...state, user }));

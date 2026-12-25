@@ -38,18 +38,18 @@
 	});
 
 	onMount(async () => {
-		// Wait a bit for auth.initialize() to complete
-		await new Promise((resolve) => setTimeout(resolve, 500));
+		// After a page refresh, the login is not known yet
+		if (!$auth.isAuthenticated) await auth.initialize();
 
 		if (!$auth.isAuthenticated || !$auth.user?.is_superuser) {
 			goto('/');
 			return;
 		}
 
+		// The health checks can take long, so the user list must not wait for them
+		loadHealth();
 		try {
-			// Fetch users list and load health checks in parallel on mount
-			const [usersRes] = await Promise.all([getUsers(), loadHealth()]);
-			users = usersRes;
+			users = await getUsers();
 		} catch (e) {
 			error = 'Failed to load users';
 			console.error(e);
@@ -59,6 +59,7 @@
 	});
 
 	async function loadHealth() {
+		if (isHealthLoading) return;
 		isHealthLoading = true;
 		healthError = '';
 		const startTime = performance.now();
