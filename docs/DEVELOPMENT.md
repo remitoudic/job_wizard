@@ -179,7 +179,9 @@ All changes are **hot-reloaded automatically** - no need to restart!
 #### Database Schema Changes (`database/models.py`)
 After modifying models, reset the database:
 ```bash
-docker exec jobwizard-backend python backend/scripts/reset_db.py
+# Needs ADMIN_PASSWORD (at least 12 characters) in the backend environment
+docker cp services/backend/scripts/reset_db.py jobwizard-backend:/app/scripts/
+docker exec jobwizard-backend python scripts/reset_db.py
 ```
 
 > [!WARNING]
@@ -682,7 +684,9 @@ cat .env | grep DATABASE_URL
 
 **Reset database (⚠️ deletes all data):**
 ```bash
-docker exec jobwizard-backend python backend/scripts/reset_db.py
+# Needs ADMIN_PASSWORD (at least 12 characters) in the backend environment
+docker cp services/backend/scripts/reset_db.py jobwizard-backend:/app/scripts/
+docker exec jobwizard-backend python scripts/reset_db.py
 ```
 
 **Restore from backup:**
@@ -794,7 +798,7 @@ docker system prune -a --volumes
 ls -lh services/backups/
 
 # Reset user password in container
-./scripts/reset-password.sh "remitoudic@gmail.com" "YOUR_NEW_PASSWORD"
+./scripts/reset-password.sh "YOUR_EMAIL"
 
 # Connect to database (Swarm task or Compose container)
 docker exec -it $(docker ps -q -f name=jobwizard_postgres) psql -U jobwizard -d jobwizard
@@ -844,7 +848,9 @@ git checkout main
 docker exec -it jobwizard-backend python
 
 # Run specific script
-docker exec jobwizard-backend python backend/scripts/reset_db.py
+# Needs ADMIN_PASSWORD (at least 12 characters) in the backend environment
+docker cp services/backend/scripts/reset_db.py jobwizard-backend:/app/scripts/
+docker exec jobwizard-backend python scripts/reset_db.py
 
 # Install new dependency (using uv)
 docker exec jobwizard-backend uv add requests

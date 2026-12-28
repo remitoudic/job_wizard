@@ -166,7 +166,7 @@ async def test_better_slow_letter_beats_fast_one_and_ends_the_window_early():
 
 @pytest.mark.asyncio
 async def test_letter_with_a_problem_loses_against_a_valid_one():
-    source, _, _ = await _race((CLICHE, 0.01), (GOOD, 0.1))
+    source, _, _ = await _race((CLICHE, 0.01), (GOOD, 0.1), window=5)
     assert source == "Nvidia"
 
 
@@ -201,7 +201,7 @@ async def test_minor_problems_do_not_extend_the_window():
 async def test_logs_contain_scores_but_no_letter_text(caplog):
     judge = AsyncMock(return_value=[_score(1, 3), _score(2, 5)])
     with caplog.at_level(logging.INFO):
-        await _race((GOOD, 0.01), (GOOD, 0.05), judge)
+        await _race((GOOD, 0.01), (GOOD, 0.05), judge, window=5)
     assert "'score': 25" in caplog.text
     assert "(judge)" in caplog.text
     assert "reconciliation" not in caplog.text

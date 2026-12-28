@@ -51,7 +51,7 @@ def client_fixture(test_session: Session):
 def test_login_specific_user(client: TestClient, test_session: Session):
     """Test login with specific credentials requested by user."""
     email = "remitoudic@gmail"  # Using exact string from request (assuming permissive validation or valid format)
-    password = "remitoudic"
+    password = "test-login-password"
 
     # Create the user first
     user = User(
