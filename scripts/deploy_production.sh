@@ -119,9 +119,10 @@ sleep 12
 BACKEND_CONTAINER=$(docker ps --format '{{.Names}}' | grep "^jobwizard_backend" | head -n 1)
 
 if [ -n "$BACKEND_CONTAINER" ]; then
-    docker exec "$BACKEND_CONTAINER" uv run python scripts/seed_user.py || echo "⚠️ Seeding failed or user already exists"
+    # Never use "uv run" here: it upgrades packages inside the running backend.
+    docker exec -e PYTHONPATH=/app "$BACKEND_CONTAINER" python scripts/seed_user.py || echo "⚠️ Seeding failed, see the error above"
 else
-    echo "⚠️ Backend container not found yet; seeding can be re-run manually via: docker exec \$(docker ps -q -f name=jobwizard_backend) uv run python scripts/seed_user.py"
+    echo "⚠️ Backend container not found yet; seeding can be re-run manually via: docker exec -e PYTHONPATH=/app \$(docker ps -q -f name=jobwizard_backend) python scripts/seed_user.py"
 fi
 
 echo ""

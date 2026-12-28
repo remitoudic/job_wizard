@@ -53,4 +53,4 @@ This feature updates the production infrastructure for Job Wizard from standard 
 ### Manual Verification
 1. **Zero-Downtime Update**: Trigger a stack update while continuously pinging `http://localhost/health` or `https://job-vite.com/health`. Verify HTTP 200 OK responses with zero dropped requests.
 2. **Secret Verification**: Verify credentials mounted under `/run/secrets/` in the `backend` container are accessible.
-3. **Database Seeding Verification**: Run `docker exec $(docker ps -q -f name=jobwizard_backend) uv run python scripts/seed_user.py` and confirm clean execution.
+3. **Database Seeding Verification**: Run `docker exec -e PYTHONPATH=/app $(docker ps -q -f name=jobwizard_backend) python scripts/seed_user.py` and confirm clean execution.

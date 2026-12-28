@@ -71,6 +71,7 @@ nano .env/.env.production
 | Variable             | Description             | Recommended Value                                    |
 | :------------------- | :---------------------- | :--------------------------------------------------- |
 | `POSTGRES_PASSWORD`  | Strong password for DB  | Generated strong secret                              |
+| `ADMIN_PASSWORD`     | First admin login       | At least 12 characters, only needed for the first setup |
 | `OPENROUTER_API_KEY` | API key for cloud LLM   | Optional but recommended for performance             |
 | `LOGFIRE_TOKEN`      | Token for observability | [logfire.pydantic.dev](https://logfire.pydantic.dev) |
 
@@ -95,7 +96,7 @@ This script automatically:
 2. 🐝 Verifies/initializes single-node Docker Swarm mode (`docker swarm init`).
 3. 🏗️ Builds production service images (`backend`, `frontend`, `nginx`, `postgres`, `worker`).
 4. 🚀 Deploys the stack via `docker stack deploy -c docker-compose.prod.yml jobwizard`.
-5. 🌱 Seeds default initial administrative user credentials.
+5. 🌱 Creates the admin user if it does not exist yet. This needs `ADMIN_PASSWORD`; there is no default password.
 
 ---
 
@@ -157,10 +158,10 @@ A dedicated backup script creates timestamped SQL dumps in `./services/backups/`
 
 ### Admin Password Reset
 
-To reset or update a user's password directly in the production container:
+To reset or update a user's password directly in the production container (the script asks for the new password, at least 12 characters):
 
 ```bash
-./scripts/reset-password.sh "remitoudic@gmail.com" "YOUR_NEW_PASSWORD"
+./scripts/reset-password.sh "YOUR_EMAIL"
 ```
 
 ### Swarm Stack Management & Logs

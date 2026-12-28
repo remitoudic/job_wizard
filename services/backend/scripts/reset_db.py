@@ -9,6 +9,7 @@ from sqlmodel import Session, select, SQLModel, text  # noqa: E402
 from app.core.db import engine  # noqa: E402
 
 # Import from the installed package 'src' instead of local 'database' path
+from database_pkg.admin_password import required_admin_password  # noqa: E402
 from database_pkg.models.user import User  # noqa: E402
 from passlib.context import CryptContext  # noqa: E402
 
@@ -19,7 +20,7 @@ def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)
 
 
-def create_superuser_local():
+def create_superuser_local(password: str):
     print("Creating superuser...")
     with Session(engine) as session:
         user = session.exec(
@@ -31,7 +32,7 @@ def create_superuser_local():
                 first_name="Remi",
                 surname="Toudic",
                 username="remitoudic",
-                hashed_password=get_password_hash("remitoudic"),
+                hashed_password=get_password_hash(password),
                 is_superuser=True,
                 job_title="System Administrator",
             )
@@ -43,6 +44,12 @@ def create_superuser_local():
 
 
 def reset_db():
+    # Check first: without a password, nothing may be deleted.
+    try:
+        password = required_admin_password()
+    except ValueError as e:
+        sys.exit(f"Error: {e} Nothing was deleted.")
+
     print("Dropping all tables using CASCADE...")
     with Session(engine) as session:
         # Drop all tables with CASCADE to handle circular dependencies
@@ -58,7 +65,7 @@ def reset_db():
 
     print("Seeding data...")
     try:
-        create_superuser_local()
+        create_superuser_local(password)
         print("Seeding complete.")
     except Exception as e:
         print(f"Error seeding data: {e}")
