@@ -2,6 +2,7 @@ import sys
 from sqlmodel import Session, select
 from passlib.context import CryptContext
 from database_pkg import engine
+from database_pkg.admin_password import required_admin_password
 from database_pkg.create_tables import create_tables
 from database_pkg.models.user import User
 
@@ -21,8 +22,10 @@ def create_superuser():
         if not user:
             user = User(
                 email="remitoudic@gmail.com",
-                full_name="Remi Toudic",
-                hashed_password=get_password_hash("remitoudic"),
+                first_name="Remi",
+                surname="Toudic",
+                username="remitoudic",
+                hashed_password=get_password_hash(required_admin_password()),
                 is_superuser=True,
                 job_title="System Administrator",
             )
@@ -40,7 +43,10 @@ def main():
         create_tables()
     else:
         create_tables()
-        create_superuser()
+        try:
+            create_superuser()
+        except ValueError as e:
+            sys.exit(f"Error: {e}")
 
 
 if __name__ == "__main__":

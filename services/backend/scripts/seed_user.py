@@ -2,6 +2,7 @@ import sys
 import os
 from sqlmodel import Session, create_engine, select
 from app.core.security import get_password_hash
+from database_pkg.admin_password import required_admin_password
 from database_pkg.models.user import User
 
 # Connect to exposed port 5434 on localhost
@@ -21,7 +22,6 @@ def check_and_create():
 
         with Session(engine) as session:
             email = os.getenv("ADMIN_EMAIL", "remitoudic@gmail.com")
-            password = os.getenv("ADMIN_PASSWORD", "remitoudic")
 
             # Check if user exists
             statement = select(User).where(User.email == email)
@@ -38,7 +38,7 @@ def check_and_create():
                 print(f"User {email} not found. Creating...")
                 new_user = User(
                     email=email,
-                    hashed_password=get_password_hash(password),
+                    hashed_password=get_password_hash(required_admin_password()),
                     first_name="Remi",
                     surname="Toudic",
                     username="remitoudic",
