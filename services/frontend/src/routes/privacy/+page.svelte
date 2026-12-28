@@ -15,9 +15,7 @@
 			<h1 class="text-3xl font-bold text-slate-900 mb-8">Privacy Policy</h1>
 
 			<div class="prose prose-slate max-w-none text-slate-700">
-				<p class="text-sm text-slate-500 mb-6">
-					Last updated: {new Date().toLocaleDateString()}
-				</p>
+				<p class="text-sm text-slate-500 mb-6">Last updated: 28 December 2026</p>
 
 				<p>
 					At Vite a Job "we", we value your privacy and are committed to protecting your personal
@@ -61,8 +59,39 @@
 
 				<h2 class="text-xl font-semibold text-slate-900 mt-8 mb-4">4. Sharing Your Information</h2>
 				<p>
-					We do not sell your personal data. We may share data with third-party service providers
-					(e.g., cloud hosting, AI providers) solely for the purpose of operating our Service.
+					We do not sell your personal data. We share data with the following service providers to
+					operate our Service:
+				</p>
+				<ul class="list-disc pl-5 space-y-2 mb-4">
+					<li>
+						<strong>AI providers (DeepSeek and Groq):</strong> When you create or rewrite a letter, compare
+						your CV with a job, or import a CV, we send them the text needed for this task. This can include
+						the job description, your letter and the content of your CV, including contact details in
+						it. DeepSeek is used first. Groq is used in addition or when DeepSeek is not available.
+					</li>
+					<li>
+						<strong>LlamaCloud (LlamaIndex):</strong> Reads the PDF when you import a CV.
+					</li>
+					<li>
+						<strong>Cloudinary:</strong> Stores your profile picture and the CV files you save in your
+						profile.
+					</li>
+					<li>
+						<strong>Logfire (Pydantic):</strong> Receives technical logs that help us find errors.
+					</li>
+				</ul>
+				<p>
+					<strong>About DeepSeek:</strong> DeepSeek is operated by companies based in China, so your data
+					may be processed there. Data protection rules in China differ from those in the European Union.
+					We cannot guarantee that DeepSeek does not store the texts or use them to improve its models.
+					If you do not want this, please do not enter or upload a CV, and leave out personal details.
+				</p>
+
+				<h3 class="text-lg font-semibold text-slate-900 mt-6 mb-2">Drafts in your browser</h3>
+				<p>
+					An unfinished letter is saved in your browser for up to 24 hours so that you can continue
+					later. It is deleted when you log out or start over. On a shared computer without an
+					account, other people may be able to see it.
 				</p>
 
 				<h2 class="text-xl font-semibold text-slate-900 mt-8 mb-4">5. Your Rights</h2>
