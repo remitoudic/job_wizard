@@ -6,7 +6,7 @@ from app.api.deps import SessionDep
 from app.core.security import create_access_token, ACCESS_TOKEN_EXPIRE_MINUTES
 from app.core.config import settings
 from app.api.validation.schemas import Token
-from database_pkg.models.user import UserCreate, User
+from database_pkg.models.user import UserCreate, UserRead
 from app.services.platform.user import user_service
 
 router = APIRouter()
@@ -55,10 +55,10 @@ def logout(response: Response):
     return {"message": "Successfully logged out"}
 
 
-@router.post(
-    "/register", response_model=User
-)  # Should probably return UserRead but User is fine for now
-def register_user(session: SessionDep, user_in: UserCreate) -> User:
+@router.post("/register", response_model=UserRead)
+def register_user(session: SessionDep, user_in: UserCreate):
+    # Everyone can call this endpoint, so the role is never taken from the request
+    user_in.is_superuser = False
     user = user_service.get_by_email(session, email=user_in.email)
     if user:
         raise HTTPException(
