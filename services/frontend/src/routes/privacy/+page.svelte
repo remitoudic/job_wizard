@@ -67,7 +67,7 @@
 						<strong>AI providers (DeepSeek and Groq):</strong> When you create or rewrite a letter, compare
 						your CV with a job, or import a CV, we send them the text needed for this task. This can include
 						the job description, your letter and the content of your CV, including contact details in
-						it. DeepSeek is used first. Groq is used in addition or when DeepSeek is not available.
+						it. DeepSeek is used first. Groq is used when DeepSeek is not available.
 					</li>
 					<li>
 						<strong>LlamaCloud (LlamaIndex):</strong> Reads the PDF when you import a CV.
