@@ -15,7 +15,7 @@
 			<h1 class="text-3xl font-bold text-slate-900 mb-8">Privacy Policy</h1>
 
 			<div class="prose prose-slate max-w-none text-slate-700">
-				<p class="text-sm text-slate-500 mb-6">Last updated: 28 December 2026</p>
+				<p class="text-sm text-slate-500 mb-6">Last updated: 29 December 2026</p>
 
 				<p>
 					At Vite a Job "we", we value your privacy and are committed to protecting your personal
@@ -64,10 +64,11 @@
 				</p>
 				<ul class="list-disc pl-5 space-y-2 mb-4">
 					<li>
-						<strong>AI providers (DeepSeek and Groq):</strong> When you create or rewrite a letter, compare
-						your CV with a job, or import a CV, we send them the text needed for this task. This can include
-						the job description, your letter and the content of your CV, including contact details in
-						it. DeepSeek is used first. Groq is used when DeepSeek is not available.
+						<strong>AI providers (DeepSeek, Groq and OpenRouter):</strong> When you create or rewrite
+						a letter, compare your CV with a job, or import a CV, we send them the text needed for this
+						task. This can include the job description, your letter and the content of your CV, including
+						contact details in it. DeepSeek is used first. Groq and OpenRouter are used when DeepSeek
+						is not available.
 					</li>
 					<li>
 						<strong>LlamaCloud (LlamaIndex):</strong> Reads the PDF when you import a CV.
@@ -85,6 +86,11 @@
 					may be processed there. Data protection rules in China differ from those in the European Union.
 					We cannot guarantee that DeepSeek does not store the texts or use them to improve its models.
 					If you do not want this, please do not enter or upload a CV, and leave out personal details.
+				</p>
+				<p>
+					<strong>About OpenRouter:</strong> OpenRouter passes the text to the company that runs the AI
+					model, for example NVIDIA. We use free models there. These companies may store the texts and
+					use them to improve their models.
 				</p>
 
 				<h3 class="text-lg font-semibold text-slate-900 mt-6 mb-2">Drafts in your browser</h3>

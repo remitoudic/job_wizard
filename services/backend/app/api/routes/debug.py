@@ -22,6 +22,9 @@ router = APIRouter(prefix="/debug", tags=["debug"])
 CHECK_TIMEOUT = 5.0
 # Ollama may have to load the model into memory first
 OLLAMA_INFERENCE_TIMEOUT = 25.0
+# OpenRouter allows 50 free requests per day, so a passed check is reused
+OPENROUTER_CHECK_TTL = 3600.0
+_openrouter_passed: Dict[tuple[str, str], tuple[float, Dict[str, Any]]] = {}
 
 
 def describe_error(error: Exception, timeout: float) -> str:
@@ -165,6 +168,19 @@ async def check_provider(url: str, api_key: str | None, model: str) -> Dict[str,
     return result
 
 
+async def check_openrouter() -> Dict[str, Any]:
+    """Check OpenRouter, but reuse a passed check to save the daily free requests."""
+    key = (settings.OPENROUTER_API_KEY, settings.OPENROUTER_MODEL)
+    passed = _openrouter_passed.get(key)
+    if passed and time.monotonic() - passed[0] < OPENROUTER_CHECK_TTL:
+        return passed[1]
+
+    result = await check_provider("https://openrouter.ai/api/v1/chat/completions", *key)
+    if result["status"] == "ok":
+        _openrouter_passed[key] = (time.monotonic(), result)
+    return result
+
+
 async def check_cloudinary() -> Dict[str, Any]:
     if not settings.CLOUDINARY_URL:
         return {"status": "skipped", "message": "No Cloudinary URL configured"}
@@ -225,11 +241,7 @@ async def debug_health(
             settings.GROQ_API_KEY,
             settings.GROQ_MODEL_1,
         ),
-        check_provider(
-            "https://openrouter.ai/api/v1/chat/completions",
-            settings.OPENROUTER_API_KEY,
-            settings.OPENROUTER_MODEL,
-        ),
+        check_openrouter(),
         run_check(check_cloudinary),
         run_check(check_llamacloud),
         run_check(check_temporal),

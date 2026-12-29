@@ -242,6 +242,8 @@ def test_production_gating_disables_prompt_logging_and_keyless_providers():
         or_cfg = service.get_provider_config("openrouter")
         assert or_cfg["model_1"] == "meta-llama/llama-3.3-70b-instruct"
         assert or_cfg["model_2"] == ""
+        # Thinking would use up the token limit before the letter is written
+        assert or_cfg["extra_body"] == {"reasoning": {"enabled": False}}
 
     # Explicit opt-in flags unlock prompt-logging and keyless providers in production
     with patch(

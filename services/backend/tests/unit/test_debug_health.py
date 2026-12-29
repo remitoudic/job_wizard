@@ -18,6 +18,13 @@ def slow(result=None, delay=DELAY):
     return AsyncMock(side_effect=call)
 
 
+@pytest.fixture(autouse=True)
+def no_saved_checks():
+    debug._openrouter_passed.clear()
+    yield
+    debug._openrouter_passed.clear()
+
+
 @pytest.fixture
 def services():
     """All services are configured, and each one answers after DELAY."""
@@ -96,3 +103,30 @@ async def test_errors_and_missing_keys_are_reported(services):
     assert result["providers"]["groq"]["inference_status"] == "skipped"
     assert result["cloudinary"]["status"] == "skipped"
     assert result["llamacloud"]["status"] == "skipped"
+
+
+def openrouter_calls(post):
+    return [c for c in post.call_args_list if "openrouter" in c.args[0]]
+
+
+async def test_passed_openrouter_check_is_reused_to_save_free_requests(services):
+    await report()
+    result = await report()
+    assert result["providers"]["openrouter"]["inference_status"] == "ok"
+    assert len(openrouter_calls(services.post)) == 1
+
+    with patch.object(debug, "OPENROUTER_CHECK_TTL", 0):
+        await report()
+    assert len(openrouter_calls(services.post)) == 2
+
+
+async def test_failed_openrouter_check_is_repeated(services):
+    failed = MagicMock(status_code=404)
+    failed.json.return_value = {"error": {"message": "Provider returned error"}}
+    services.post.side_effect = slow(failed, delay=0).side_effect
+    result = await report()
+    assert result["providers"]["openrouter"]["status"] == "error"
+
+    services.post.side_effect = slow(MagicMock(status_code=200), delay=0).side_effect
+    result = await report()
+    assert result["providers"]["openrouter"]["status"] == "ok"

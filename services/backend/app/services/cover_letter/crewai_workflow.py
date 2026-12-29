@@ -23,7 +23,10 @@ from langchain_openai import ChatOpenAI
 from app.services.cover_letter.job_brief import JobBrief, format_brief
 from app.services.cover_letter.prompt_context import fit_cv_text
 from app.services.cover_letter.style_guide import get_salutation, writing_rules
-from app.services.platform.llm_provider_service import llm_provider_service
+from app.services.platform.llm_provider_service import (
+    OPENROUTER_EXTRA_BODY,
+    llm_provider_service,
+)
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
@@ -78,7 +81,7 @@ def get_candidate_configs() -> list[dict]:
     3. Groq secondary (qwen/qwen3.8-27b - fast, high TPM limits)
     4. Active provider from service
     5. NVIDIA NIM
-    6. OpenRouter primary (nvidia/nemotron-3-ultra-550b-a55b:free)
+    6. OpenRouter primary (nvidia/nemotron-3.5-super-vl:free)
     7. OpenRouter fallback (nvidia/nemotron-3.5-lightning:free)
     """
     candidates = [
@@ -138,6 +141,7 @@ def get_candidate_configs() -> list[dict]:
                 "base_url": "https://openrouter.ai/api/v1",
                 "api_key": settings.OPENROUTER_API_KEY,
                 "model_1": settings.OPENROUTER_MODEL,
+                "extra_body": OPENROUTER_EXTRA_BODY,
             }
         )
         if (
@@ -150,6 +154,7 @@ def get_candidate_configs() -> list[dict]:
                     "base_url": "https://openrouter.ai/api/v1",
                     "api_key": settings.OPENROUTER_API_KEY,
                     "model_1": settings.OPENROUTER_MODEL_2,
+                    "extra_body": OPENROUTER_EXTRA_BODY,
                 }
             )
 
