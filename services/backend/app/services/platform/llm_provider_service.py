@@ -8,6 +8,10 @@ from app.core.config import settings
 
 ProviderType = str
 
+# The free OpenRouter models think by default. That can use up the token limit
+# before the letter is written.
+OPENROUTER_EXTRA_BODY = {"reasoning": {"enabled": False}}
+
 
 def classify_provider_error(error: Exception | str) -> str:
     """
@@ -160,7 +164,7 @@ class LLMProviderService:
             return None
 
         model_1 = self._get_str_setting(
-            "OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free"
+            "OPENROUTER_MODEL", "nvidia/nemotron-3.5-super-vl:free"
         )
         model_2 = self._get_str_setting(
             "OPENROUTER_MODEL_2", "nvidia/nemotron-3.5-lightning:free"
@@ -183,6 +187,7 @@ class LLMProviderService:
             "model_1": model_1,
             "model_2": model_2,
             "max_tokens": self._get_optional_int_setting("OPENROUTER_MAX_TOKENS", None),
+            "extra_body": OPENROUTER_EXTRA_BODY,
             "strip_auth_header": False,
             "failover_only": False,
             "prompt_logging": False,
@@ -448,7 +453,7 @@ class LLMProviderService:
                 ),
                 "api_key": self._get_str_setting("OPENROUTER_API_KEY", ""),
                 "model_1": self._get_str_setting(
-                    "OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free"
+                    "OPENROUTER_MODEL", "nvidia/nemotron-3.5-super-vl:free"
                 ),
                 "model_2": self._get_str_setting(
                     "OPENROUTER_MODEL_2", "nvidia/nemotron-3.5-lightning:free"
@@ -456,6 +461,7 @@ class LLMProviderService:
                 "max_tokens": self._get_optional_int_setting(
                     "OPENROUTER_MAX_TOKENS", None
                 ),
+                "extra_body": OPENROUTER_EXTRA_BODY,
                 "strip_auth_header": False,
                 "failover_only": False,
                 "prompt_logging": False,
