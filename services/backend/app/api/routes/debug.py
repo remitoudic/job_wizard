@@ -22,6 +22,8 @@ router = APIRouter(prefix="/debug", tags=["debug"])
 CHECK_TIMEOUT = 5.0
 # Ollama may have to load the model into memory first
 OLLAMA_INFERENCE_TIMEOUT = 25.0
+# Keeps running requests from being garbage collected
+_ollama_requests: set[asyncio.Future] = set()
 # OpenRouter allows 50 free requests per day, so a passed check is reused
 OPENROUTER_CHECK_TTL = 3600.0
 _openrouter_passed: Dict[tuple[str, str], tuple[float, Dict[str, Any]]] = {}
@@ -63,6 +65,12 @@ async def check_database(session: Session) -> Dict[str, Any]:
     }
 
 
+def _ollama_request_done(request: asyncio.Future) -> None:
+    _ollama_requests.discard(request)
+    if not request.cancelled():
+        request.exception()  # Mark a late error as seen
+
+
 async def check_ollama() -> Dict[str, Any]:
     client = ollama.AsyncClient(host=settings.OLLAMA_HOST)
     try:
@@ -92,14 +100,18 @@ async def check_ollama() -> Dict[str, Any]:
     inference_error = ""
     if model_ready:
         try:
-            await asyncio.wait_for(
+            # Ollama stops loading the model when the request is cancelled, so the
+            # request goes on after the time limit and a later check can pass.
+            request = asyncio.ensure_future(
                 client.generate(
                     model=settings.OLLAMA_MODEL,
                     prompt="ping",
                     options={"num_predict": 1},
-                ),
-                OLLAMA_INFERENCE_TIMEOUT,
+                )
             )
+            _ollama_requests.add(request)
+            request.add_done_callback(_ollama_request_done)
+            await asyncio.wait_for(asyncio.shield(request), OLLAMA_INFERENCE_TIMEOUT)
             inference_status = "ok"
         except Exception as e:
             inference_error = describe_error(e, OLLAMA_INFERENCE_TIMEOUT)
