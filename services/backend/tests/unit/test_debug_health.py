@@ -130,3 +130,19 @@ async def test_failed_openrouter_check_is_repeated(services):
     services.post.side_effect = slow(MagicMock(status_code=200), delay=0).side_effect
     result = await report()
     assert result["providers"]["openrouter"]["status"] == "ok"
+
+
+async def test_slow_ollama_request_is_not_cancelled(services):
+    """Cancelling it would stop the loading of the model, and every check would fail."""
+    finished = asyncio.Event()
+
+    async def load_and_answer(**_kwargs):
+        await asyncio.sleep(DELAY)
+        finished.set()
+
+    services.ollama.generate = load_and_answer
+    with patch.object(debug, "OLLAMA_INFERENCE_TIMEOUT", DELAY / 4):
+        result = await debug.check_ollama()
+    assert result["inference_status"] == "error"
+
+    await asyncio.wait_for(finished.wait(), 5 * DELAY)
